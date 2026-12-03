@@ -1,0 +1,785 @@
+import json
+import os
+import re
+from contextlib import contextmanager
+from decimal import Decimal
+from typing import Any, Dict, Iterator, List, Optional
+
+import mysql.connector
+from dotenv import load_dotenv
+from mysql.connector import Error as MySQLError
+from mysql.connector import pooling
+
+
+_ENV_LOADED = False
+_POOL: Optional[pooling.MySQLConnectionPool] = None
+_POOL_SIGNATURE: Optional[tuple] = None
+
+
+class DatabaseError(RuntimeError):
+    """Raised when a MySQL configuration, connection, or query error occurs."""
+
+
+class DuplicateRecordError(DatabaseError):
+    """Raised when attempting to insert or rename to a duplicate unique key."""
+
+
+def _ensure_env_loaded() -> None:
+    global _ENV_LOADED
+    if not _ENV_LOADED:
+        load_dotenv(override=False)
+        _ENV_LOADED = True
+
+
+def _validate_identifier(identifier: str, label: str) -> str:
+    if not identifier or not re.fullmatch(r"[A-Za-z0-9_]+", identifier):
+        raise DatabaseError(
+            f"Invalid {label}: {identifier!r}. Only letters, digits, and underscores are allowed."
+        )
+    return identifier
+
+
+def get_db_config(include_database: bool = True) -> Dict[str, Any]:
+    """Read MySQL connection settings from environment variables."""
+    _ensure_env_loaded()
+
+    host = os.environ.get("MYSQL_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port_raw = os.environ.get("MYSQL_PORT", "3306").strip() or "3306"
+    user = os.environ.get("MYSQL_USER", "").strip()
+    password = os.environ.get("MYSQL_PASSWORD", "")
+    database = os.environ.get("MYSQL_DATABASE", "osa_detection").strip() or "osa_detection"
+
+    try:
+        port = int(port_raw)
+    except ValueError as exc:
+        raise DatabaseError(f"MYSQL_PORT must be an integer, got {port_raw!r}.") from exc
+
+    if not user:
+        raise DatabaseError("MYSQL_USER environment variable is not set.")
+
+    _validate_identifier(database, "MYSQL_DATABASE")
+
+    config: Dict[str, Any] = {
+        "host": host,
+        "port": port,
+        "user": user,
+        "password": password,
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_unicode_ci",
+        "autocommit": False,
+        "connection_timeout": 10,
+    }
+    if include_database:
+        config["database"] = database
+    return config
+
+
+def reset_pool() -> None:
+    """Reset the cached MySQL connection pool (e.g., after environment updates)."""
+    global _POOL, _POOL_SIGNATURE
+    _POOL = None
+    _POOL_SIGNATURE = None
+
+
+def _get_pool() -> pooling.MySQLConnectionPool:
+    global _POOL, _POOL_SIGNATURE
+    config = get_db_config(include_database=True)
+    signature = (
+        config["host"],
+        config["port"],
+        config["user"],
+        config["password"],
+        config["database"],
+    )
+    if _POOL is None or _POOL_SIGNATURE != signature:
+        try:
+            _POOL = pooling.MySQLConnectionPool(
+                pool_name="osa_mysql_pool",
+                pool_size=5,
+                pool_reset_session=True,
+                **config,
+            )
+            _POOL_SIGNATURE = signature
+        except MySQLError as exc:
+            raise DatabaseError(f"Failed to initialize MySQL connection pool: {exc}") from exc
+    return _POOL
+
+
+@contextmanager
+def get_db_connection() -> Iterator[mysql.connector.MySQLConnection]:
+    """Yield a pooled MySQL connection with safe commit/rollback and cleanup."""
+    conn = None
+    try:
+        conn = _get_pool().get_connection()
+        yield conn
+        conn.commit()
+    except DatabaseError:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise
+    except MySQLError as exc:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise DatabaseError(f"MySQL operation failed: {exc}") from exc
+    except Exception:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise
+    finally:
+        if conn is not None and conn.is_connected():
+            conn.close()
+
+
+@contextmanager
+def get_db_cursor(dictionary: bool = True) -> Iterator[Any]:
+    """Yield a cursor wrapped in a managed MySQL transaction."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor(dictionary=dictionary)
+        try:
+            yield cursor
+        finally:
+            cursor.close()
+
+
+def test_connection() -> Dict[str, Any]:
+    """Verify live MySQL server and database connectivity."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute("SELECT DATABASE() AS db_name, VERSION() AS mysql_version, 1 AS ok")
+        row = cursor.fetchone()
+        return dict(row) if row else {}
+
+
+def init_db() -> None:
+    """Create the fresh MySQL database and required tables if they do not exist."""
+    server_config = get_db_config(include_database=False)
+    db_name = _validate_identifier(
+        os.environ.get("MYSQL_DATABASE", "osa_detection").strip() or "osa_detection",
+        "MYSQL_DATABASE",
+    )
+
+    conn = None
+    cursor = None
+    try:
+        conn = mysql.connector.connect(**server_config)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+            "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+        )
+        cursor.execute(f"USE `{db_name}`")
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                full_name VARCHAR(150) NOT NULL,
+                role VARCHAR(50) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                phone VARCHAR(30) NOT NULL,
+                password_hash VARCHAR(255) NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_users_email (email)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """
+        )
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS patients (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                patient_id VARCHAR(64) NOT NULL,
+                patient_name VARCHAR(150) NOT NULL,
+                age INT NOT NULL,
+                gender VARCHAR(20) NOT NULL,
+                created_by_user_id INT NOT NULL,
+                latest_prediction VARCHAR(32) NULL,
+                latest_probability DECIMAL(5,2) NULL,
+                latest_clinical_ahi DECIMAL(6,2) NULL,
+                latest_ahi_severity VARCHAR(50) NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_user_patient_id (created_by_user_id, patient_id),
+                INDEX idx_patients_user (created_by_user_id),
+                INDEX idx_patients_name (patient_name),
+                INDEX idx_patients_prediction (latest_prediction),
+                CONSTRAINT fk_patients_user
+                    FOREIGN KEY (created_by_user_id) REFERENCES users(id)
+                    ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """
+        )
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS predictions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                patient_db_id INT NOT NULL,
+                user_id INT NULL,
+                prediction_label VARCHAR(32) NOT NULL,
+                probability_percent DECIMAL(5,2) NOT NULL,
+                raw_probability DOUBLE NOT NULL,
+                raw_logit DOUBLE NOT NULL,
+                model_features_json JSON NOT NULL,
+                clinical_metrics_json JSON NULL,
+                ahi_tst DECIMAL(6,2) NULL,
+                ahi_severity VARCHAR(50) NULL,
+                source_file VARCHAR(255) NULL,
+                model_version VARCHAR(100) NOT NULL DEFAULT 'MedFormer-BiLSTM-55f',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_predictions_patient_time (patient_db_id, created_at),
+                INDEX idx_predictions_user (user_id),
+                CONSTRAINT fk_predictions_patient
+                    FOREIGN KEY (patient_db_id) REFERENCES patients(id)
+                    ON DELETE CASCADE,
+                CONSTRAINT fk_predictions_user
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                    ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """
+        )
+        conn.commit()
+    except MySQLError as exc:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise DatabaseError(f"Failed to initialize MySQL database/tables: {exc}") from exc
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None and conn.is_connected():
+            conn.close()
+        reset_pool()
+
+
+def _parse_json_field(value: Any) -> Dict[str, Any]:
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        value = value.decode("utf-8")
+    if isinstance(value, str):
+        value = value.strip()
+        if not value:
+            return {}
+        try:
+            parsed = json.loads(value)
+            return parsed if isinstance(parsed, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def _to_float(value: Any) -> Optional[float]:
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        return float(value)
+    return float(value)
+
+
+def _format_timestamp(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if hasattr(value, "strftime"):
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    return str(value)
+
+
+# ---------------------------------------------------------------------------
+# User Operations
+# ---------------------------------------------------------------------------
+
+def create_user(
+    full_name: str,
+    role: str,
+    email: str,
+    phone: str,
+    password_hash: str,
+) -> int:
+    """Insert a new user with a hashed password and return the generated user ID."""
+    try:
+        with get_db_cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO users (full_name, role, email, phone, password_hash)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (full_name, role, email.lower().strip(), phone, password_hash),
+            )
+            return int(cursor.lastrowid)
+    except DatabaseError as exc:
+        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+            raise DuplicateRecordError("An account with this email already exists.") from exc
+        raise
+
+
+def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    """Fetch a user row by normalized email address."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT id, full_name, role, email, phone, password_hash, created_at
+            FROM users
+            WHERE email = %s
+            LIMIT 1
+            """,
+            (email.lower().strip(),),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return None
+        row["created_at"] = _format_timestamp(row.get("created_at"))
+        return row
+
+
+def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch public user profile fields by primary key ID."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT id, full_name, role, email, phone, created_at
+            FROM users
+            WHERE id = %s
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return None
+        row["created_at"] = _format_timestamp(row.get("created_at"))
+        return row
+
+
+# ---------------------------------------------------------------------------
+# Patient & Prediction Operations
+# ---------------------------------------------------------------------------
+
+def _serialize_patient_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    model_features = _parse_json_field(row.get("model_features_json"))
+    clinical_metrics = _parse_json_field(row.get("clinical_metrics_json"))
+    combined_features = {**model_features, **clinical_metrics}
+    probability = _to_float(row.get("latest_probability"))
+    ahi_tst = _to_float(row.get("latest_clinical_ahi"))
+
+    return {
+        "id": row["id"],
+        "patient_id": row["patient_id"],
+        "patient_name": row["patient_name"],
+        "age": row["age"],
+        "gender": row["gender"],
+        "created_by_user_id": row["created_by_user_id"],
+        "recorded_by_name": row.get("recorded_by_name"),
+        "recorded_by_role": row.get("recorded_by_role"),
+        "prediction": row.get("latest_prediction"),
+        "probability": probability,
+        "clinical_ahi": ahi_tst,
+        "ahi_severity": row.get("latest_ahi_severity"),
+        "model_features": model_features,
+        "clinical_metrics": clinical_metrics,
+        "features": combined_features,
+        "source_file": row.get("latest_source_file"),
+        "model_version": row.get("latest_model_version"),
+        "prediction_count": int(row.get("prediction_count") or 0),
+        "created_at": _format_timestamp(row.get("created_at")),
+        "updated_at": _format_timestamp(row.get("updated_at")),
+    }
+
+
+def _serialize_prediction_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": row["id"],
+        "patient_db_id": row["patient_db_id"],
+        "patient_id": row.get("patient_id"),
+        "patient_name": row.get("patient_name"),
+        "age": row.get("age"),
+        "gender": row.get("gender"),
+        "user_id": row.get("user_id"),
+        "analyzed_by_name": row.get("analyzed_by_name"),
+        "prediction": row["prediction_label"],
+        "probability": _to_float(row["probability_percent"]),
+        "raw_probability": _to_float(row["raw_probability"]),
+        "raw_logit": _to_float(row["raw_logit"]),
+        "model_features": _parse_json_field(row.get("model_features_json")),
+        "clinical_metrics": _parse_json_field(row.get("clinical_metrics_json")),
+        "ahi_tst": _to_float(row.get("ahi_tst")),
+        "ahi_severity": row.get("ahi_severity"),
+        "source_file": row.get("source_file"),
+        "model_version": row.get("model_version"),
+        "created_at": _format_timestamp(row.get("created_at")),
+    }
+
+
+def create_patient(
+    patient_id: str,
+    patient_name: str,
+    age: int,
+    gender: str,
+    created_by_user_id: int,
+) -> int:
+    """Register a new patient record associated with a logged-in user."""
+    try:
+        with get_db_cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO patients (patient_id, patient_name, age, gender, created_by_user_id)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (patient_id, patient_name, age, gender, created_by_user_id),
+            )
+            return int(cursor.lastrowid)
+    except DatabaseError as exc:
+        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+            raise DuplicateRecordError(
+                f"A patient with ID '{patient_id}' already exists in your records."
+            ) from exc
+        raise
+
+
+def upsert_patient(
+    patient_id: str,
+    patient_name: str,
+    age: int,
+    gender: str,
+    created_by_user_id: int,
+) -> int:
+    """Create or update a patient's demographic profile and return the DB primary key."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT id
+            FROM patients
+            WHERE patient_id = %s AND created_by_user_id = %s
+            LIMIT 1
+            """,
+            (patient_id, created_by_user_id),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            cursor.execute(
+                """
+                UPDATE patients
+                SET patient_name = %s, age = %s, gender = %s
+                WHERE id = %s AND created_by_user_id = %s
+                """,
+                (patient_name, age, gender, existing["id"], created_by_user_id),
+            )
+            return int(existing["id"])
+
+        cursor.execute(
+            """
+            INSERT INTO patients (patient_id, patient_name, age, gender, created_by_user_id)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (patient_id, patient_name, age, gender, created_by_user_id),
+        )
+        return int(cursor.lastrowid)
+
+
+def save_prediction(
+    patient_db_id: int,
+    user_id: int,
+    prediction_label: str,
+    probability_percent: float,
+    raw_probability: float,
+    raw_logit: float,
+    model_features: Dict[str, Any],
+    clinical_metrics: Dict[str, Any],
+    ahi_tst: Optional[float],
+    ahi_severity: Optional[str],
+    source_file: Optional[str],
+    model_version: str = "MedFormer-BiLSTM-55f",
+) -> int:
+    """Persist a model prediction and update the owning patient's latest summary."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                INSERT INTO predictions (
+                    patient_db_id,
+                    user_id,
+                    prediction_label,
+                    probability_percent,
+                    raw_probability,
+                    raw_logit,
+                    model_features_json,
+                    clinical_metrics_json,
+                    ahi_tst,
+                    ahi_severity,
+                    source_file,
+                    model_version
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    patient_db_id,
+                    user_id,
+                    prediction_label,
+                    round(float(probability_percent), 2),
+                    float(raw_probability),
+                    float(raw_logit),
+                    json.dumps(model_features),
+                    json.dumps(clinical_metrics) if clinical_metrics else None,
+                    round(float(ahi_tst), 2) if ahi_tst is not None else None,
+                    ahi_severity,
+                    source_file,
+                    model_version,
+                ),
+            )
+            prediction_id = int(cursor.lastrowid)
+
+            cursor.execute(
+                """
+                UPDATE patients
+                SET
+                    latest_prediction = %s,
+                    latest_probability = %s,
+                    latest_clinical_ahi = %s,
+                    latest_ahi_severity = %s
+                WHERE id = %s
+                """,
+                (
+                    prediction_label,
+                    round(float(probability_percent), 2),
+                    round(float(ahi_tst), 2) if ahi_tst is not None else None,
+                    ahi_severity,
+                    patient_db_id,
+                ),
+            )
+            return prediction_id
+        finally:
+            cursor.close()
+
+
+_PATIENT_WITH_LATEST_QUERY = """
+SELECT
+    p.*,
+    u.full_name AS recorded_by_name,
+    u.role AS recorded_by_role,
+    pr.model_features_json,
+    pr.clinical_metrics_json,
+    pr.source_file AS latest_source_file,
+    pr.model_version AS latest_model_version,
+    (
+        SELECT COUNT(*)
+        FROM predictions cnt_pr
+        WHERE cnt_pr.patient_db_id = p.id
+    ) AS prediction_count
+FROM patients p
+LEFT JOIN users u ON u.id = p.created_by_user_id
+LEFT JOIN predictions pr ON pr.id = (
+    SELECT p_latest.id
+    FROM predictions p_latest
+    WHERE p_latest.patient_db_id = p.id
+    ORDER BY p_latest.created_at DESC, p_latest.id DESC
+    LIMIT 1
+)
+"""
+
+
+def get_patient_by_patient_id(patient_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch a single patient record (with latest prediction features) owned by user_id."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            _PATIENT_WITH_LATEST_QUERY
+            + " WHERE p.patient_id = %s AND p.created_by_user_id = %s LIMIT 1",
+            (patient_id, user_id),
+        )
+        row = cursor.fetchone()
+        return _serialize_patient_row(row) if row else None
+
+
+def get_latest_patient(user_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch the most recently updated patient record owned by user_id."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            _PATIENT_WITH_LATEST_QUERY
+            + " WHERE p.created_by_user_id = %s ORDER BY p.updated_at DESC, p.id DESC LIMIT 1",
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        return _serialize_patient_row(row) if row else None
+
+
+def list_patients(user_id: int, search_query: Optional[str] = None) -> List[Dict[str, Any]]:
+    """List patients owned by user_id with optional parameterized SQL search."""
+    sql = _PATIENT_WITH_LATEST_QUERY + " WHERE p.created_by_user_id = %s"
+    params: List[Any] = [user_id]
+
+    if search_query and search_query.strip():
+        like_term = f"%{search_query.strip()}%"
+        sql += (
+            " AND ("
+            "p.patient_id LIKE %s "
+            "OR p.patient_name LIKE %s "
+            "OR p.gender LIKE %s "
+            "OR COALESCE(p.latest_prediction, '') LIKE %s "
+            "OR COALESCE(p.latest_ahi_severity, '') LIKE %s"
+            ")"
+        )
+        params.extend([like_term, like_term, like_term, like_term, like_term])
+
+    sql += " ORDER BY p.updated_at DESC, p.id DESC"
+
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(sql, tuple(params))
+        rows = cursor.fetchall()
+        return [_serialize_patient_row(row) for row in rows]
+
+
+def update_patient(
+    current_patient_id: str,
+    user_id: int,
+    new_patient_id: str,
+    patient_name: str,
+    age: int,
+    gender: str,
+) -> bool:
+    """Update demographic info for an existing patient owned by user_id."""
+    try:
+        with get_db_cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE patients
+                SET patient_id = %s, patient_name = %s, age = %s, gender = %s
+                WHERE patient_id = %s AND created_by_user_id = %s
+                """,
+                (
+                    new_patient_id,
+                    patient_name,
+                    age,
+                    gender,
+                    current_patient_id,
+                    user_id,
+                ),
+            )
+            return cursor.rowcount > 0
+    except DatabaseError as exc:
+        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+            raise DuplicateRecordError(
+                f"Another patient with ID '{new_patient_id}' already exists."
+            ) from exc
+        raise
+
+
+def delete_patient(patient_id: str, user_id: int) -> bool:
+    """Delete a patient record owned by user_id (cascades to predictions)."""
+    with get_db_cursor() as cursor:
+        cursor.execute(
+            """
+            DELETE FROM patients
+            WHERE patient_id = %s AND created_by_user_id = %s
+            """,
+            (patient_id, user_id),
+        )
+        return cursor.rowcount > 0
+
+
+def get_prediction_history(patient_db_id: int, user_id: int) -> List[Dict[str, Any]]:
+    """Return prediction history ordered newest-first for a patient owned by user_id."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT
+                pr.*,
+                p.patient_id,
+                p.patient_name,
+                p.age,
+                p.gender,
+                u.full_name AS analyzed_by_name
+            FROM predictions pr
+            INNER JOIN patients p ON p.id = pr.patient_db_id
+            LEFT JOIN users u ON u.id = pr.user_id
+            WHERE pr.patient_db_id = %s AND p.created_by_user_id = %s
+            ORDER BY pr.created_at DESC, pr.id DESC
+            """,
+            (patient_db_id, user_id),
+        )
+        rows = cursor.fetchall()
+        return [_serialize_prediction_row(row) for row in rows]
+
+
+def get_prediction_by_id(prediction_id: int, user_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch a single prediction record (with patient info) owned by user_id."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT
+                pr.*,
+                p.patient_id,
+                p.patient_name,
+                p.age,
+                p.gender,
+                u.full_name AS analyzed_by_name
+            FROM predictions pr
+            INNER JOIN patients p ON p.id = pr.patient_db_id
+            LEFT JOIN users u ON u.id = pr.user_id
+            WHERE pr.id = %s AND p.created_by_user_id = %s
+            LIMIT 1
+            """,
+            (prediction_id, user_id),
+        )
+        row = cursor.fetchone()
+        return _serialize_prediction_row(row) if row else None
+
+
+def list_user_predictions(user_id: int, limit: int = 200) -> List[Dict[str, Any]]:
+    """List all prediction records across patients owned by user_id, newest-first."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT
+                pr.*,
+                p.patient_id,
+                p.patient_name,
+                p.age,
+                p.gender,
+                u.full_name AS analyzed_by_name
+            FROM predictions pr
+            INNER JOIN patients p ON p.id = pr.patient_db_id
+            LEFT JOIN users u ON u.id = pr.user_id
+            WHERE p.created_by_user_id = %s
+            ORDER BY pr.created_at DESC, pr.id DESC
+            LIMIT %s
+            """,
+            (user_id, limit),
+        )
+        rows = cursor.fetchall()
+        return [_serialize_prediction_row(row) for row in rows]
+
+
+def get_dashboard_stats(user_id: int) -> Dict[str, int]:
+    """Return aggregate patient and prediction counts for user_id."""
+    with get_db_cursor(dictionary=True) as cursor:
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS patient_count,
+                COALESCE(SUM(CASE WHEN latest_prediction = 'OSA' THEN 1 ELSE 0 END), 0) AS osa_count,
+                COALESCE(SUM(CASE WHEN latest_prediction = 'Normal' THEN 1 ELSE 0 END), 0) AS normal_count
+            FROM patients
+            WHERE created_by_user_id = %s
+            """,
+            (user_id,),
+        )
+        row = cursor.fetchone() or {}
+
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS prediction_count
+            FROM predictions pr
+            INNER JOIN patients p ON p.id = pr.patient_db_id
+            WHERE p.created_by_user_id = %s
+            """,
+            (user_id,),
+        )
+        pred_row = cursor.fetchone() or {}
+
+        return {
+            "patient_count": int(row.get("patient_count") or 0),
+            "osa_count": int(row.get("osa_count") or 0),
+            "normal_count": int(row.get("normal_count") or 0),
+            "prediction_count": int(pred_row.get("prediction_count") or 0),
+        }

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSG Signal Visualization | OSADetect</title>
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#f5faf9;
+    color:#243b3b;
+}
+
+.layout{
+    display:flex;
+    min-height:100vh;
+}
+
+.sidebar{
+    width:245px;
+    background:#eaf5f3;
+    border-right:1px solid #d8e9e6;
+    padding:28px 18px;
+    position:fixed;
+    height:100vh;
+}
+
+.logo{
+    font-size:25px;
+    font-weight:700;
+    color:#245f5a;
+    padding-left:12px;
+}
+
+.subtitle{
+    font-size:11px;
+    color:#718684;
+    padding-left:12px;
+    margin:5px 0 35px;
+    letter-spacing:.5px;
+}
+
+.menu{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.menu a{
+    text-decoration:none;
+    color:#526765;
+    padding:13px 14px;
+    border-radius:10px;
+    font-size:14px;
+}
+
+.menu a:hover,
+.menu a.active{
+    background:white;
+    color:#23645e;
+    font-weight:600;
+}
+
+.main{
+    margin-left:245px;
+    width:calc(100% - 245px);
+    padding:35px 45px;
+}
+
+.page-header{
+    margin-bottom:25px;
+}
+
+.page-header h1{
+    font-size:27px;
+    color:#244b48;
+}
+
+.page-header p{
+    margin-top:7px;
+    color:#788987;
+    font-size:14px;
+}
+
+.card{
+    background:white;
+    border:1px solid #dceae7;
+    border-radius:14px;
+    padding:25px;
+    margin-bottom:22px;
+}
+
+.section-title{
+    font-size:18px;
+    color:#315653;
+    margin-bottom:8px;
+}
+
+.section-description{
+    color:#788987;
+    font-size:13px;
+    line-height:1.6;
+    margin-bottom:18px;
+}
+
+.upload-section{
+    padding:26px;
+    border:2px dashed #b9d8d3;
+    border-radius:14px;
+    background:#f8fcfb;
+    text-align:center;
+}
+
+.file-label{
+    display:inline-block;
+    padding:11px 20px;
+    background:#4f9189;
+    color:white;
+    border-radius:9px;
+    cursor:pointer;
+    font-size:13px;
+    font-weight:600;
+    text-decoration:none;
+}
+
+.file-label:hover{
+    background:#397c75;
+}
+
+.secondary-link{
+    background:#ffffff;
+    color:#39746d;
+    border:1px solid #cfe0dd;
+    margin-left:8px;
+}
+
+.secondary-link:hover{
+    background:#edf6f4;
+}
+
+#signal_file{
+    display:none;
+}
+
+.file-name{
+    margin-top:14px;
+    color:#39746d;
+    font-size:13px;
+    font-weight:600;
+}
+
+.analyze-btn{
+    width:100%;
+    margin-top:18px;
+    padding:14px;
+    border:none;
+    border-radius:10px;
+    background:#4f9189;
+    color:white;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+}
+
+.analyze-btn:hover{
+    background:#397c75;
+}
+
+.error{
+    color:#b34c43;
+    margin-top:12px;
+    font-size:13px;
+    text-align:center;
+}
+
+.controls-bar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 16px;
+    background:#f4f9f8;
+    border:1px solid #dceae7;
+    border-radius:10px;
+    margin-bottom:16px;
+    font-size:13px;
+}
+
+.channel-toggles{
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+}
+
+.channel-toggles label{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    cursor:pointer;
+    color:#315653;
+    font-weight:600;
+}
+
+.zoom-controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    align-items:center;
+}
+
+.zoom-controls select,
+.zoom-controls button{
+    padding:7px 11px;
+    border:1px solid #cfe0dd;
+    border-radius:7px;
+    background:white;
+    color:#315653;
+    font-size:12px;
+    cursor:pointer;
+}
+
+.readout{
+    font-size:12px;
+    color:#526765;
+    background:#f8fcfb;
+    border:1px solid #dceae7;
+    border-radius:8px;
+    padding:9px 12px;
+    margin-bottom:14px;
+    font-family:monospace;
+}
+
+.canvas-stack{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.channel-box{
+    border:1px solid #dceae7;
+    border-radius:10px;
+    padding:12px;
+    background:#fcfefe;
+}
+
+.channel-box-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:8px;
+    font-size:13px;
+}
+
+.channel-box canvas{
+    width:100%;
+    height:150px;
+    display:block;
+    cursor:crosshair;
+}
+
+.stats-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:16px;
+}
+
+.stats-table th{
+    background:#f0f7f5;
+    color:#506562;
+    font-size:12px;
+    text-align:left;
+    padding:11px 13px;
+}
+
+.stats-table td{
+    padding:11px 13px;
+    border-top:1px solid #edf2f1;
+    font-size:13px;
+    color:#465957;
+}
+
+.notice{
+    padding:15px 17px;
+    background:#fffdf5;
+    border:1px solid #eee6c9;
+    border-radius:10px;
+    color:#756f58;
+    font-size:12px;
+    line-height:1.6;
+}
+
+@media(max-width:900px){
+    .sidebar{ width:190px; }
+    .main{ margin-left:190px; width:calc(100% - 190px); padding:25px; }
+}
+
+@media(max-width:700px){
+    .sidebar{ display:none; }
+    .main{ margin-left:0; width:100%; padding:20px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="logo">OSADetect</div>
+        <div class="subtitle">SLEEP HEALTH MANAGEMENT</div>
+        <nav class="menu">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/add-patient">Add Patient</a>
+            <a href="/records">Patient Records</a>
+            <a href="/analysis">Analysis</a>
+            <a href="/signals" class="active">PSG Signals</a>
+            <a href="/logout">Sign Out</a>
+        </nav>
+    </aside>
+
+    <main class="main">
+        <div class="page-header">
+            <h1>PSG Signal Visualization</h1>
+            <p>Validated CSV upload and interactive multi-channel viewer for ECG, EEG, SpO₂, and Respiratory signal samples.</p>
+        </div>
+
+        <div class="card">
+            <h2 class="section-title">Dataset Inspection &amp; Upload</h2>
+            <p class="section-description">
+                Project dataset inspection confirms <code>data/psg_dataset.csv</code> contains 77 summary tabular features per subject and does not include raw time-series waveforms. To avoid fabricating synthetic signals, upload an actual CSV recording containing one or more recognized signal columns: <code>ecg</code>, <code>eeg</code>, <code>spo2</code>, or <code>respiratory</code> (with optional <code>time_sec</code>).
+            </p>
+
+            <div class="upload-section">
+                <label for="signal_file" class="file-label">Choose Signal CSV</label>
+                <a href="/signals-template.csv" class="file-label secondary-link">Download Signal Template CSV</a>
+                <input type="file" id="signal_file" accept=".csv">
+                <div class="file-name" id="signalFileName">No file selected</div>
+            </div>
+
+            <button type="button" class="analyze-btn" id="visualizeBtn">Upload &amp; Visualize PSG Signals</button>
+            <div class="error" id="signalError"></div>
+        </div>
+
+        <div class="card" id="viewerCard" style="display:none;">
+            <h2 class="section-title" id="viewerTitle">Interactive Multi-Channel Waveform Viewer</h2>
+            <p class="section-description" id="viewerMeta"></p>
+
+            <div class="controls-bar">
+                <div class="channel-toggles" id="channelToggles"></div>
+                <div class="zoom-controls">
+                    <label>Window:
+                        <select id="zoomSelect">
+                            <option value="1">100% (Full)</option>
+                            <option value="0.5">50%</option>
+                            <option value="0.25">25%</option>
+                            <option value="0.1">10%</option>
+                        </select>
+                    </label>
+                    <label>Pan:
+                        <input type="range" id="panSlider" min="0" max="100" value="0" style="vertical-align:middle;">
+                    </label>
+                    <button type="button" id="resetZoomBtn">Reset View</button>
+                </div>
+            </div>
+
+            <div class="readout" id="hoverReadout">Move pointer over a waveform to inspect exact sample values.</div>
+            <div class="canvas-stack" id="canvasStack"></div>
+
+            <div style="overflow-x:auto;">
+                <table class="stats-table" id="signalStatsTable">
+                    <thead>
+                        <tr>
+                            <th>Channel</th>
+                            <th>Source Column</th>
+                            <th>Unit</th>
+                            <th>Samples</th>
+                            <th>Min</th>
+                            <th>Max</th>
+                            <th>Mean</th>
+                            <th>Std Dev</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="notice">
+            <strong>Data Integrity Notice:</strong> Only measured values parsed from the uploaded CSV are plotted. Missing channels are never fabricated or interpolated synthetically.
+        </div>
+    </main>
+</div>
+
+<script>
+const signalInput = document.getElementById("signal_file");
+const signalFileName = document.getElementById("signalFileName");
+const visualizeBtn = document.getElementById("visualizeBtn");
+const signalError = document.getElementById("signalError");
+const viewerCard = document.getElementById("viewerCard");
+const viewerMeta = document.getElementById("viewerMeta");
+const channelToggles = document.getElementById("channelToggles");
+const zoomSelect = document.getElementById("zoomSelect");
+const panSlider = document.getElementById("panSlider");
+const resetZoomBtn = document.getElementById("resetZoomBtn");
+const hoverReadout = document.getElementById("hoverReadout");
+const canvasStack = document.getElementById("canvasStack");
+const statsTbody = document.querySelector("#signalStatsTable tbody");
+
+let currentPayload = null;
+let visibleChannels = new Set();
+
+signalInput.addEventListener("change", function () {
+    signalError.textContent = "";
+    signalFileName.textContent = this.files.length ? "Selected file: " + this.files[0].name : "No file selected";
+});
+
+visualizeBtn.addEventListener("click", async function () {
+    signalError.textContent = "";
+    const file = signalInput.files[0];
+    if (!file) {
+        signalError.textContent = "Please choose a PSG signal CSV file first.";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("signal_file", file);
+
+    visualizeBtn.disabled = true;
+    visualizeBtn.textContent = "Validating & Rendering...";
+
+    try {
+        const resp = await fetch("/api/signals/visualize", { method: "POST", body: formData });
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+            signalError.textContent = data.error || "Unable to visualize signal file.";
+            viewerCard.style.display = "none";
+            return;
+        }
+        currentPayload = data;
+        visibleChannels = new Set(data.channels.map(c => c.channel));
+        renderViewer();
+    } catch (err) {
+        signalError.textContent = "Unable to connect to the server.";
+    } finally {
+        visualizeBtn.disabled = false;
+        visualizeBtn.textContent = "Upload & Visualize PSG Signals";
+    }
+});
+
+function getWindowSlice() {
+    const n = currentPayload.time_values.length;
+    const frac = Number(zoomSelect.value) || 1;
+    const winLen = Math.max(10, Math.floor(n * frac));
+    const maxStart = Math.max(0, n - winLen);
+    const startIdx = Math.round((Number(panSlider.value) / 100) * maxStart);
+    const endIdx = Math.min(n, startIdx + winLen);
+    return { startIdx, endIdx };
+}
+
+function renderViewer() {
+    if (!currentPayload) return;
+    viewerCard.style.display = "block";
+    const rateTxt = currentPayload.sampling_rate_hz ? (currentPayload.sampling_rate_hz + " Hz") : "Sample-indexed";
+    viewerMeta.textContent =
+        "File: " + currentPayload.filename +
+        " • Samples: " + currentPayload.raw_sample_count +
+        " • Channels: " + currentPayload.channels.map(c => c.channel).join(", ") +
+        " • Rate: " + rateTxt;
+
+    channelToggles.innerHTML = "";
+    currentPayload.channels.forEach(ch => {
+        const lbl = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = visibleChannels.has(ch.channel);
+        cb.addEventListener("change", () => {
+            if (cb.checked) visibleChannels.add(ch.channel);
+            else visibleChannels.delete(ch.channel);
+            drawAllCanvases();
+        });
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(ch.channel + " (" + ch.unit + ")"));
+        channelToggles.appendChild(lbl);
+    });
+
+    statsTbody.innerHTML = "";
+    currentPayload.channels.forEach(ch => {
+        const tr = document.createElement("tr");
+        tr.innerHTML =
+            "<td><strong>" + ch.channel + "</strong></td>" +
+            "<td><code>" + ch.source_column + "</code></td>" +
+            "<td>" + ch.unit + "</td>" +
+            "<td>" + ch.stats.samples + "</td>" +
+            "<td>" + ch.stats.min + "</td>" +
+            "<td>" + ch.stats.max + "</td>" +
+            "<td>" + ch.stats.mean + "</td>" +
+            "<td>" + ch.stats.std + "</td>";
+        statsTbody.appendChild(tr);
+    });
+
+    drawAllCanvases();
+}
+
+function drawAllCanvases(hoverRelX = null) {
+    if (!currentPayload) return;
+    const { startIdx, endIdx } = getWindowSlice();
+    const times = currentPayload.time_values.slice(startIdx, endIdx);
+
+    canvasStack.innerHTML = "";
+    currentPayload.channels.forEach(ch => {
+        if (!visibleChannels.has(ch.channel)) return;
+
+        const box = document.createElement("div");
+        box.className = "channel-box";
+        const header = document.createElement("div");
+        header.className = "channel-box-header";
+        header.innerHTML = "<strong>" + ch.channel + " (" + ch.unit + ")</strong><span style='color:#788987;'>Window: " + times[0] + " to " + times[times.length - 1] + " (" + currentPayload.time_label + ")</span>";
+        box.appendChild(header);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = 960;
+        canvas.height = 150;
+        box.appendChild(canvas);
+        canvasStack.appendChild(box);
+
+        const vals = ch.values.slice(startIdx, endIdx);
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width;
+        const h = canvas.height;
+        const padL = 52, padR = 14, padT = 12, padB = 22;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        let minV = Math.min(...vals);
+        let maxV = Math.max(...vals);
+        if (minV === maxV) { minV -= 1; maxV += 1; }
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = "#e4ecea";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+            const gy = padT + (plotH * g) / 4;
+            ctx.beginPath();
+            ctx.moveTo(padL, gy);
+            ctx.lineTo(w - padR, gy);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = "#657875";
+        ctx.font = "11px Arial";
+        ctx.fillText(maxV.toFixed(2), 4, padT + 8);
+        ctx.fillText(minV.toFixed(2), 4, padT + plotH);
+
+        ctx.strokeStyle = ch.color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < vals.length; i++) {
+            const px = padL + (i / Math.max(1, vals.length - 1)) * plotW;
+            const py = padT + (1 - (vals[i] - minV) / (maxV - minV)) * plotH;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        canvas.addEventListener("mousemove", function (evt) {
+            const rect = canvas.getBoundingClientRect();
+            const relX = Math.min(1, Math.max(0, (evt.clientX - rect.left) / rect.width));
+            const localIdx = Math.min(times.length - 1, Math.max(0, Math.round(relX * (times.length - 1))));
+            const globalIdx = startIdx + localIdx;
+            const tVal = currentPayload.time_values[globalIdx];
+            const readouts = currentPayload.channels
+                .filter(c => visibleChannels.has(c.channel))
+                .map(c => c.channel + "=" + c.values[globalIdx] + c.unit)
+                .join("  |  ");
+            hoverReadout.textContent = currentPayload.time_label + "=" + tVal + "  |  " + readouts;
+        });
+    });
+}
+
+zoomSelect.addEventListener("change", () => drawAllCanvases());
+panSlider.addEventListener("input", () => drawAllCanvases());
+resetZoomBtn.addEventListener("click", () => {
+    zoomSelect.value = "1";
+    panSlider.value = "0";
+    drawAllCanvases();
+});
+</script>
+</body>
+</html>

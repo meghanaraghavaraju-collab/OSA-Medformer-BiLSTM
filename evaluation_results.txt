@@ -1,0 +1,25 @@
+MedFormer-BiLSTM Evaluation Results (55 Leakage-Free Features)
+-------------------------------------------------------------
+Test Samples : 225
+Features     : 55
+Accuracy     : 0.9867
+Precision    : 0.9910
+Recall       : 0.9821
+F1-Score     : 0.9865
+ROC-AUC      : 0.9993
+
+Confusion Matrix (rows=Actual [Normal, OSA], cols=Predicted):
+[[112   1]
+ [  2 110]]
+
+Classification Report:
+              precision    recall  f1-score   support
+
+      Normal     0.9825    0.9912    0.9868       113
+         OSA     0.9910    0.9821    0.9865       112
+
+    accuracy                         0.9867       225
+   macro avg     0.9867    0.9866    0.9867       225
+weighted avg     0.9867    0.9867    0.9867       225
+
+Scientific Note: data/psg_dataset.csv appears to be a synthetic dataset; excluded 19 AHI/RDI/apnea/hypopnea/desaturation columns from model inputs. Test metrics reflect performance on this synthetic dataset and do not establish clinical validity.

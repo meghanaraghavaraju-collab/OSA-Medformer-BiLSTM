@@ -1,0 +1,55 @@
+{
+  "model_name": "MedFormer-BiLSTM",
+  "input_features": 55,
+  "test_samples": 225,
+  "accuracy": 0.986667,
+  "precision": 0.990991,
+  "recall": 0.982143,
+  "f1_score": 0.986547,
+  "roc_auc": 0.999289,
+  "confusion_matrix": [
+    [
+      112,
+      1
+    ],
+    [
+      2,
+      110
+    ]
+  ],
+  "labels": [
+    "Normal",
+    "OSA"
+  ],
+  "roc_curve": {
+    "fpr": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.017699,
+      0.017699,
+      0.061947,
+      0.061947,
+      1.0
+    ],
+    "tpr": [
+      0.0,
+      0.008929,
+      0.026786,
+      0.044643,
+      0.125,
+      0.142857,
+      0.982143,
+      0.982143,
+      0.991071,
+      0.991071,
+      1.0,
+      1.0
+    ]
+  },
+  "scientific_note": "Scientific Note: data/psg_dataset.csv appears to be a synthetic dataset; excluded 19 AHI/RDI/apnea/hypopnea/desaturation columns from model inputs. Test metrics reflect performance on this synthetic dataset and do not establish clinical validity."
+}

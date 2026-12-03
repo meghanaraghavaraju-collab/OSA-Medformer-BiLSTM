@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSA Detect | Login</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #f5faf9;
+            color: #294744;
+        }
+
+        .page {
+            min-height: 100vh;
+            display: flex;
+        }
+
+        .left {
+            width: 55%;
+            background: #eaf5f3;
+            position: relative;
+            overflow: hidden;
+            padding: 55px 75px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .circle {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.45);
+        }
+
+        .circle.one {
+            width: 300px;
+            height: 300px;
+            right: -120px;
+            top: -100px;
+        }
+
+        .circle.two {
+            width: 220px;
+            height: 220px;
+            left: -100px;
+            bottom: -80px;
+        }
+
+        .brand {
+            position: absolute;
+            top: 45px;
+            left: 75px;
+            font-size: 27px;
+            font-weight: 700;
+            color: #2d7068;
+        }
+
+        .brand span {
+            font-weight: 400;
+            color: #62837f;
+        }
+
+        .left-content {
+            position: relative;
+            z-index: 2;
+            max-width: 570px;
+        }
+
+        .label {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1.7px;
+            color: #54847e;
+            margin-bottom: 18px;
+        }
+
+        .left h1 {
+            font-size: 50px;
+            line-height: 1.12;
+            color: #254e4a;
+            margin-bottom: 23px;
+        }
+
+        .left h1 span {
+            color: #43857d;
+        }
+
+        .description {
+            font-size: 16px;
+            line-height: 1.8;
+            color: #637d79;
+            max-width: 500px;
+        }
+
+        .highlights {
+            margin-top: 40px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .highlight {
+            background: rgba(255, 255, 255, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 13px;
+            padding: 17px;
+            width: 145px;
+        }
+
+        .highlight-icon {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .highlight strong {
+            display: block;
+            font-size: 13px;
+            color: #3d5d59;
+            margin-bottom: 4px;
+        }
+
+        .highlight small {
+            font-size: 11px;
+            color: #80928f;
+            line-height: 1.4;
+        }
+
+        .right {
+            width: 45%;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 410px;
+        }
+
+        .login-card h2 {
+            font-size: 30px;
+            color: #294d49;
+            margin-bottom: 9px;
+        }
+
+        .welcome {
+            color: #829490;
+            font-size: 14px;
+            margin-bottom: 32px;
+        }
+
+        .message {
+            display: none;
+            padding: 11px 13px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            font-size: 13px;
+        }
+
+        .error {
+            background: #fff0f0;
+            color: #b24f4f;
+        }
+
+        .success {
+            background: #edf8f2;
+            color: #3e775e;
+        }
+
+        .field {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #49645f;
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            height: 48px;
+            border: 1px solid #d8e5e2;
+            border-radius: 9px;
+            padding: 0 14px;
+            font-size: 14px;
+            color: #334c48;
+            background: #fcfefe;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #6ca79f;
+            background: white;
+        }
+
+        .password-box {
+            position: relative;
+        }
+
+        .password-box input {
+            padding-right: 45px;
+        }
+
+        .show-password {
+            position: absolute;
+            right: 14px;
+            top: 14px;
+            cursor: pointer;
+            color: #78918e;
+        }
+
+        .options {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 4px 0 25px;
+            font-size: 12px;
+        }
+
+        .remember {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: #788c89;
+        }
+
+        .remember input {
+            width: 15px;
+            height: 15px;
+        }
+
+        .forgot {
+            color: #397c74;
+            text-decoration: none;
+        }
+
+        .login-button {
+            width: 100%;
+            height: 48px;
+            border: none;
+            border-radius: 9px;
+            background: #397f77;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .login-button:hover {
+            background: #2f6f68;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 25px 0;
+            color: #a0aeac;
+            font-size: 11px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: "";
+            height: 1px;
+            background: #e5ecea;
+            flex: 1;
+        }
+
+        .signup-button {
+            width: 100%;
+            height: 46px;
+            border: 1px solid #79aaa4;
+            border-radius: 9px;
+            background: white;
+            color: #39766f;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .signup-button:hover {
+            background: #f1f8f6;
+        }
+
+        .footer {
+            text-align: center;
+            color: #a0adaa;
+            font-size: 11px;
+            margin-top: 28px;
+        }
+
+        @media (max-width: 900px) {
+            .left {
+                width: 50%;
+                padding: 45px;
+            }
+
+            .right {
+                width: 50%;
+                padding: 30px;
+            }
+
+            .brand {
+                left: 45px;
+            }
+
+            .left h1 {
+                font-size: 40px;
+            }
+
+            .highlights {
+                flex-direction: column;
+            }
+
+            .highlight {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .page {
+                flex-direction: column;
+            }
+
+            .left,
+            .right {
+                width: 100%;
+            }
+
+            .left {
+                min-height: 430px;
+                padding: 110px 35px 45px;
+            }
+
+            .brand {
+                left: 35px;
+            }
+
+            .left h1 {
+                font-size: 38px;
+            }
+
+            .highlights {
+                flex-direction: row;
+            }
+
+            .highlight {
+                padding: 12px;
+            }
+
+            .right {
+                padding: 45px 30px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="page">
+
+    <section class="left">
+
+        <div class="circle one"></div>
+        <div class="circle two"></div>
+
+        <div class="brand">
+            OSADetect <span>• Sleep Care</span>
+        </div>
+
+        <div class="left-content">
+
+            <div class="label">
+                SLEEP HEALTH MANAGEMENT
+            </div>
+
+            <h1>
+                Better Sleep.<br>
+                <span>Better Care.</span>
+            </h1>
+
+            <p class="description">
+                A simple patient management platform for organizing
+                sleep health information, patient records and
+                assessment results in one place.
+            </p>
+
+            <div class="highlights">
+
+                <div class="highlight">
+                    <div class="highlight-icon">👤</div>
+                    <strong>Patient Records</strong>
+                    <small>
+                        Manage patient information easily.
+                    </small>
+                </div>
+
+                <div class="highlight">
+                    <div class="highlight-icon">📋</div>
+                    <strong>Easy Analysis</strong>
+                    <small>
+                        Review patient assessment results.
+                    </small>
+                </div>
+
+                <div class="highlight">
+                    <div class="highlight-icon">♥</div>
+                    <strong>Sleep Care</strong>
+                    <small>
+                        Support organized sleep health care.
+                    </small>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="right">
+
+        <div class="login-card">
+
+            <h2>Welcome Back</h2>
+
+            <p class="welcome">
+                Sign in to access your patient management dashboard.
+            </p>
+
+            <div id="message" class="message"></div>
+
+            <form id="loginForm">
+
+                <div class="field">
+
+                    <label>Email Address</label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        placeholder="Enter your email"
+                        required
+                    >
+
+                </div>
+
+                <div class="field">
+
+                    <label>Password</label>
+
+                    <div class="password-box">
+
+                        <input
+                            type="password"
+                            id="password"
+                            placeholder="Enter your password"
+                            required
+                        >
+
+                        <span
+                            class="show-password"
+                            onclick="togglePassword()"
+                        >
+                            👁
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="options">
+
+                    <label class="remember">
+                        <input type="checkbox" id="remember">
+                        Remember me
+                    </label>
+
+                    <a href="#forgot-password" class="forgot" id="forgotPasswordLink">
+                        Forgot password?
+                    </a>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="login-button"
+                >
+                    Sign In
+                </button>
+
+            </form>
+
+            <div class="divider">
+                OR
+            </div>
+
+            <button
+                class="signup-button"
+                onclick="goToSignup()"
+            >
+                Create New Account
+            </button>
+
+            <div class="footer">
+                OSA Detect • Sleep Care & Patient Management
+            </div>
+
+        </div>
+
+    </section>
+
+</div>
+
+<script>
+
+function togglePassword() {
+
+    const password =
+        document.getElementById("password");
+
+    const icon =
+        document.querySelector(".show-password");
+
+    if (password.type === "password") {
+
+        password.type = "text";
+        icon.textContent = "🙈";
+
+    } else {
+
+        password.type = "password";
+        icon.textContent = "👁";
+
+    }
+}
+
+
+function goToSignup() {
+
+    window.location.href = "/signup";
+
+}
+
+document.getElementById("forgotPasswordLink").addEventListener("click", function(event) {
+    event.preventDefault();
+    const message = document.getElementById("message");
+    message.className = "message success";
+    message.textContent = "Please contact your clinic administrator to reset your password or create a new account.";
+    message.style.display = "block";
+});
+
+
+document
+.getElementById("loginForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const email =
+        document.getElementById("email").value.trim();
+
+    const password =
+        document.getElementById("password").value;
+
+    const remember =
+        document.getElementById("remember").checked;
+
+    const message =
+        document.getElementById("message");
+
+    try {
+
+        const response = await fetch("/login", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                email: email,
+                password: password,
+                remember: remember
+            })
+
+        });
+
+        const result =
+            await response.json();
+
+        if (!response.ok) {
+
+            message.className = "message error";
+            message.textContent =
+                result.error || "Invalid login details.";
+
+            message.style.display = "block";
+
+            return;
+        }
+
+        message.className = "message success";
+        message.textContent =
+            "Login successful.";
+
+        message.style.display = "block";
+
+        setTimeout(function() {
+
+            window.location.href = "/dashboard";
+
+        }, 700);
+
+    } catch (error) {
+
+        message.className = "message error";
+        message.textContent =
+            "Unable to connect to the server.";
+
+        message.style.display = "block";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

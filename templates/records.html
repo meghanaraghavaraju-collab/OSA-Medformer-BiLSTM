@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Records | OSADetect</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f5faf9;
+            color: #243b3b;
+        }
+
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            background: #eaf5f3;
+            border-right: 1px solid #d8e9e6;
+            padding: 28px 18px;
+            position: fixed;
+            height: 100vh;
+        }
+
+        .logo {
+            font-size: 25px;
+            font-weight: 700;
+            color: #245f5a;
+            padding-left: 12px;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: #718684;
+            padding-left: 12px;
+            margin: 5px 0 35px;
+            letter-spacing: .5px;
+        }
+
+        .menu {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .menu a {
+            text-decoration: none;
+            color: #526765;
+            padding: 13px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .menu a:hover,
+        .menu a.active {
+            background: white;
+            color: #23645e;
+            font-weight: 600;
+        }
+
+        .main {
+            margin-left: 245px;
+            width: calc(100% - 245px);
+            padding: 35px 45px;
+        }
+
+        .top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+
+        .top h1 {
+            font-size: 27px;
+            color: #244b48;
+        }
+
+        .top p {
+            margin-top: 6px;
+            color: #788987;
+            font-size: 14px;
+        }
+
+        .add-btn {
+            background: #4f9189;
+            color: white;
+            text-decoration: none;
+            padding: 12px 20px;
+            border-radius: 9px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .add-btn:hover {
+            background: #397c75;
+        }
+
+        .search-box {
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 22px;
+        }
+
+        .search-box input {
+            width: 100%;
+            border: 1px solid #d9e5e3;
+            border-radius: 8px;
+            padding: 12px 14px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .search-box input:focus {
+            border-color: #73aaa3;
+        }
+
+        .table-container {
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #f0f7f5;
+            color: #506562;
+            font-size: 12px;
+            text-align: left;
+            padding: 16px;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 16px;
+            border-top: 1px solid #edf2f1;
+            font-size: 13px;
+            color: #465957;
+        }
+
+        tr:hover {
+            background: #fbfdfc;
+        }
+
+        .patient-name {
+            font-weight: 600;
+            color: #294d49;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .osa {
+            background: #fbe9e7;
+            color: #b34c43;
+        }
+
+        .normal {
+            background: #e5f4ed;
+            color: #39765d;
+        }
+
+        .view-btn {
+            border: none;
+            background: #edf6f4;
+            color: #39746d;
+            padding: 7px 12px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .view-btn:hover {
+            background: #dcece9;
+        }
+
+        .actions-cell {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .edit-btn {
+            border: 1px solid #cfe0dd;
+            background: #ffffff;
+            color: #39746d;
+            padding: 7px 11px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .edit-btn:hover {
+            background: #edf6f4;
+        }
+
+        .delete-btn {
+            border: none;
+            background: #fbe9e7;
+            color: #b34c43;
+            padding: 7px 11px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .delete-btn:hover {
+            background: #f6d5d1;
+        }
+
+        .pending-badge {
+            background: #eef2f1;
+            color: #607671;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .search-btn {
+            border: none;
+            background: #4f9189;
+            color: white;
+            padding: 11px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .search-btn:hover {
+            background: #397c75;
+        }
+
+        .clear-link {
+            border: 1px solid #cfe0dd;
+            background: #ffffff;
+            color: #39746d;
+            padding: 10px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .records-feedback {
+            display: none;
+            padding: 12px 15px;
+            border-radius: 9px;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+
+        .records-feedback.error {
+            display: block;
+            background: #fff0f0;
+            color: #b34c43;
+            border: 1px solid #f5d2cf;
+        }
+
+        .records-feedback.success {
+            display: block;
+            background: #e5f4ed;
+            color: #39765d;
+            border: 1px solid #cbe6d8;
+        }
+
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(36, 59, 59, 0.35);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 25px;
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .modal-card h2 {
+            font-size: 19px;
+            color: #244b48;
+            margin-bottom: 16px;
+        }
+
+        .modal-field {
+            margin-bottom: 14px;
+        }
+
+        .modal-field label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #526765;
+            margin-bottom: 6px;
+        }
+
+        .modal-field input,
+        .modal-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d7e5e2;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 60px 20px;
+            color: #82908e;
+        }
+
+        .empty h3 {
+            color: #4c625f;
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 190px;
+            }
+
+            .main {
+                margin-left: 190px;
+                width: calc(100% - 190px);
+                padding: 25px;
+            }
+
+            .table-container {
+                overflow-x: auto;
+            }
+
+            table {
+                min-width: 750px;
+            }
+        }
+
+        @media (max-width: 650px) {
+            .sidebar {
+                display: none;
+            }
+
+            .main {
+                margin-left: 0;
+                width: 100%;
+                padding: 20px;
+            }
+
+            .top {
+                align-items: flex-start;
+                gap: 15px;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <aside class="sidebar">
+
+        <div class="logo">OSADetect</div>
+
+        <div class="subtitle">
+            SLEEP HEALTH MANAGEMENT
+        </div>
+
+        <nav class="menu">
+
+            <a href="/dashboard">
+                Dashboard
+            </a>
+
+            <a href="/add-patient">
+                Add Patient
+            </a>
+
+            <a href="/records" class="active">
+                Patient Records
+            </a>
+
+            <a href="/analysis">
+                Analysis
+            </a>
+
+            <a href="/signals">
+                PSG Signals
+            </a>
+
+            <a href="/logout">
+                Sign Out
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <main class="main">
+
+        <div class="top">
+
+            <div>
+                <h1>Patient Records</h1>
+
+                <p>
+                    View and manage stored sleep assessment records.
+                </p>
+            </div>
+
+            <a href="/add-patient" class="add-btn">
+                + Add Patient
+            </a>
+
+        </div>
+
+        <div id="recordsFeedback" class="records-feedback"></div>
+
+        <div class="search-box">
+
+            <form method="GET" action="/records" class="search-form">
+                <input
+                    type="text"
+                    id="searchInput"
+                    name="q"
+                    value="{{ search_query or '' }}"
+                    placeholder="Search by patient ID, name, gender or result..."
+                >
+                <button type="submit" class="search-btn">Search</button>
+                {% if search_query %}
+                <a href="/records" class="clear-link">Clear</a>
+                {% endif %}
+            </form>
+
+        </div>
+
+        <div class="table-container">
+
+            {% if patients %}
+
+            <table id="patientsTable">
+
+                <thead>
+
+                    <tr>
+                        <th>Patient ID</th>
+                        <th>Patient Name</th>
+                        <th>Age</th>
+                        <th>Gender</th>
+                        <th>Result</th>
+                        <th>Probability</th>
+                        <th>AHI Tier</th>
+                        <th>Action</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for patient in patients %}
+
+                    <tr>
+
+                        <td>
+                            {{ patient.get("patient_id", "-") }}
+                        </td>
+
+                        <td class="patient-name">
+                            {{ patient.get("patient_name", "-") }}
+                        </td>
+
+                        <td>
+                            {{ patient.get("age", "-") }}
+                        </td>
+
+                        <td>
+                            {{ patient.get("gender", "-") }}
+                        </td>
+
+                        <td>
+
+                            {% if patient.get("prediction") == "OSA" %}
+
+                            <span class="status osa">
+                                OSA
+                            </span>
+
+                            {% elif patient.get("prediction") == "Normal" %}
+
+                            <span class="status normal">
+                                Normal
+                            </span>
+
+                            {% else %}
+
+                            <span class="status pending-badge">
+                                Pending
+                            </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+                            {% if patient.get("probability") is not none %}
+                                {{ patient.get("probability") }}%
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ patient.get("ahi_severity") or "-" }}
+                        </td>
+
+                        <td>
+                            <div class="actions-cell">
+                                <button
+                                    type="button"
+                                    class="view-btn"
+                                    data-patient-id="{{ patient.get('patient_id', '') }}"
+                                >
+                                    View
+                                </button>
+                                <a
+                                    href="/add-patient?patient_id={{ patient.get('patient_id', '') | urlencode }}"
+                                    class="edit-btn"
+                                    style="text-decoration:none; display:inline-block;"
+                                >
+                                    Assess
+                                </a>
+                                {% if patient.get("prediction") %}
+                                <a
+                                    href="/patient/{{ patient.get('patient_id', '') | urlencode }}/report.pdf"
+                                    class="edit-btn"
+                                    style="text-decoration:none; display:inline-block;"
+                                >
+                                    PDF
+                                </a>
+                                {% endif %}
+                                <button
+                                    type="button"
+                                    class="edit-btn"
+                                    data-patient-id="{{ patient.get('patient_id', '') }}"
+                                    data-patient-name="{{ patient.get('patient_name', '') }}"
+                                    data-age="{{ patient.get('age', '') }}"
+                                    data-gender="{{ patient.get('gender', '') }}"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    class="delete-btn"
+                                    data-patient-id="{{ patient.get('patient_id', '') }}"
+                                    data-patient-name="{{ patient.get('patient_name', '') }}"
+                                >
+                                    Delete
+                                </button>
+                            </div>
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+            <div class="empty">
+
+                <h3>No Patient Records</h3>
+
+                <p>
+                    Patient assessment records will appear here after a PSG analysis.
+                </p>
+
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </main>
+
+</div>
+
+<div id="editModal" class="modal-backdrop">
+    <div class="modal-card">
+        <h2>Edit Patient Record</h2>
+        <form id="editPatientForm">
+            <input type="hidden" id="editOriginalPatientId">
+            <div class="modal-field">
+                <label for="editPatientId">Patient ID</label>
+                <input type="text" id="editPatientId" required>
+            </div>
+            <div class="modal-field">
+                <label for="editPatientName">Patient Name</label>
+                <input type="text" id="editPatientName" required>
+            </div>
+            <div class="modal-field">
+                <label for="editPatientAge">Age</label>
+                <input type="number" id="editPatientAge" min="1" max="120" required>
+            </div>
+            <div class="modal-field">
+                <label for="editPatientGender">Gender</label>
+                <select id="editPatientGender" required>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div id="editModalError" class="records-feedback" style="margin-bottom:0;"></div>
+            <div class="modal-actions">
+                <button type="button" class="edit-btn" id="cancelEditBtn">Cancel</button>
+                <button type="submit" class="search-btn">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const feedbackBox = document.getElementById("recordsFeedback");
+
+function showFeedback(message, type) {
+    feedbackBox.textContent = message;
+    feedbackBox.className = "records-feedback " + type;
+}
+
+document.getElementById("searchInput").addEventListener("keyup", function () {
+
+    const searchValue = this.value.toLowerCase();
+
+    const rows = document.querySelectorAll("#patientsTable tbody tr");
+
+    rows.forEach(function (row) {
+
+        const rowText = row.textContent.toLowerCase();
+
+        if (rowText.includes(searchValue)) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+
+    });
+
+});
+
+document.querySelectorAll(".view-btn").forEach(function (button) {
+
+    button.addEventListener("click", function () {
+
+        const patientId = this.getAttribute("data-patient-id");
+
+        if (patientId) {
+            window.location.href =
+                "/analysis?patient_id=" +
+                encodeURIComponent(patientId);
+        }
+
+    });
+
+});
+
+const editModal = document.getElementById("editModal");
+const editModalError = document.getElementById("editModalError");
+
+document.querySelectorAll(".edit-btn[data-patient-id]").forEach(function (button) {
+    button.addEventListener("click", function () {
+        const pid = this.getAttribute("data-patient-id");
+        document.getElementById("editOriginalPatientId").value = pid;
+        document.getElementById("editPatientId").value = pid;
+        document.getElementById("editPatientName").value = this.getAttribute("data-patient-name");
+        document.getElementById("editPatientAge").value = this.getAttribute("data-age");
+        document.getElementById("editPatientGender").value = this.getAttribute("data-gender") || "Male";
+        editModalError.className = "records-feedback";
+        editModalError.textContent = "";
+        editModal.classList.add("open");
+    });
+});
+
+document.getElementById("cancelEditBtn").addEventListener("click", function () {
+    editModal.classList.remove("open");
+});
+
+editModal.addEventListener("click", function (event) {
+    if (event.target === editModal) {
+        editModal.classList.remove("open");
+    }
+});
+
+document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && editModal.classList.contains("open")) {
+        editModal.classList.remove("open");
+    }
+});
+
+document.getElementById("editPatientForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const originalId = document.getElementById("editOriginalPatientId").value;
+    const payload = {
+        patient_id: document.getElementById("editPatientId").value.trim(),
+        patient_name: document.getElementById("editPatientName").value.trim(),
+        age: document.getElementById("editPatientAge").value,
+        gender: document.getElementById("editPatientGender").value
+    };
+
+    try {
+        const response = await fetch("/api/patients/" + encodeURIComponent(originalId), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            editModalError.textContent = data.error || "Unable to update patient.";
+            editModalError.className = "records-feedback error";
+            return;
+        }
+        editModal.classList.remove("open");
+        window.location.reload();
+    } catch (err) {
+        editModalError.textContent = "Unable to connect to the server.";
+        editModalError.className = "records-feedback error";
+    }
+});
+
+document.querySelectorAll(".delete-btn[data-patient-id]").forEach(function (button) {
+    button.addEventListener("click", async function () {
+        const pid = this.getAttribute("data-patient-id");
+        const pname = this.getAttribute("data-patient-name");
+        if (!confirm("Delete patient record '" + pname + "' (" + pid + ") and its prediction history?")) {
+            return;
+        }
+        try {
+            const response = await fetch("/api/patients/" + encodeURIComponent(pid), {
+                method: "DELETE"
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                showFeedback(data.error || "Unable to delete patient record.", "error");
+                return;
+            }
+            showFeedback("Patient record deleted.", "success");
+            setTimeout(function () { window.location.reload(); }, 400);
+        } catch (err) {
+            showFeedback("Unable to connect to the server.", "error");
+        }
+    });
+});
+</script>
+
+</body>
+</html>

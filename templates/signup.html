@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | OSA Detect</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #f4faf9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            color: #263b3a;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1050px;
+            min-height: 650px;
+            background: white;
+            border-radius: 22px;
+            display: flex;
+            overflow: hidden;
+            box-shadow: 0 12px 35px rgba(47, 93, 88, 0.12);
+        }
+
+        .left {
+            width: 43%;
+            background: #e8f5f2;
+            padding: 55px 45px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .logo {
+            font-size: 30px;
+            font-weight: 700;
+            color: #276b64;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #6b8582;
+            margin-bottom: 55px;
+        }
+
+        .left h1 {
+            font-size: 35px;
+            line-height: 1.2;
+            color: #244b48;
+            margin-bottom: 18px;
+        }
+
+        .left p {
+            font-size: 15px;
+            line-height: 1.7;
+            color: #627b78;
+        }
+
+        .features {
+            margin-top: 35px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .feature {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2c766e;
+            font-size: 18px;
+        }
+
+        .feature-text strong {
+            display: block;
+            font-size: 14px;
+            color: #315653;
+            margin-bottom: 3px;
+        }
+
+        .feature-text span {
+            font-size: 12px;
+            color: #78908d;
+        }
+
+        .right {
+            width: 57%;
+            padding: 45px 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-box {
+            width: 100%;
+            max-width: 470px;
+        }
+
+        .form-box h2 {
+            font-size: 28px;
+            color: #274b48;
+            margin-bottom: 8px;
+        }
+
+        .form-box .intro {
+            color: #829491;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .field {
+            margin-bottom: 18px;
+            width: 100%;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #466360;
+            margin-bottom: 7px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            height: 45px;
+            border: 1px solid #d8e5e2;
+            border-radius: 9px;
+            padding: 0 13px;
+            font-size: 14px;
+            outline: none;
+            background: #fbfdfd;
+            color: #334b49;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #6ca9a1;
+            background: white;
+        }
+
+        .password-box {
+            position: relative;
+        }
+
+        .password-box input {
+            padding-right: 45px;
+        }
+
+        .show-password {
+            position: absolute;
+            right: 13px;
+            top: 13px;
+            cursor: pointer;
+            color: #78918e;
+            font-size: 15px;
+        }
+
+        .terms {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            margin: 5px 0 22px;
+            font-size: 12px;
+            color: #778c89;
+            line-height: 1.5;
+        }
+
+        .terms input {
+            width: 15px;
+            height: 15px;
+            margin-top: 1px;
+        }
+
+        .terms a {
+            color: #337d75;
+            text-decoration: none;
+        }
+
+        .create-btn {
+            width: 100%;
+            height: 47px;
+            border: none;
+            border-radius: 9px;
+            background: #397f77;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .create-btn:hover {
+            background: #2f6f68;
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #82918f;
+        }
+
+        .login-link a {
+            color: #34786f;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .message {
+            display: none;
+            padding: 11px 13px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 18px;
+        }
+
+        .error {
+            background: #fff0f0;
+            color: #b14d4d;
+        }
+
+        .success {
+            background: #edf8f2;
+            color: #39745d;
+        }
+
+        @media (max-width: 800px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .left,
+            .right {
+                width: 100%;
+            }
+
+            .left {
+                padding: 35px;
+            }
+
+            .right {
+                padding: 40px 30px;
+            }
+
+            .subtitle {
+                margin-bottom: 25px;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+
+            body {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="left">
+
+        <div class="logo">OSADetect</div>
+
+        <div class="subtitle">
+            Sleep Care & Patient Management
+        </div>
+
+        <h1>
+            Create your account
+        </h1>
+
+        <p>
+            Set up your account to manage patient information,
+            sleep assessments, records and analysis in one place.
+        </p>
+
+        <div class="features">
+
+            <div class="feature">
+                <div class="icon">👤</div>
+                <div class="feature-text">
+                    <strong>Patient Management</strong>
+                    <span>Organize patient information securely.</span>
+                </div>
+            </div>
+
+            <div class="feature">
+                <div class="icon">📋</div>
+                <div class="feature-text">
+                    <strong>Digital Records</strong>
+                    <span>Access patient records easily.</span>
+                </div>
+            </div>
+
+            <div class="feature">
+                <div class="icon">📊</div>
+                <div class="feature-text">
+                    <strong>Sleep Analysis</strong>
+                    <span>Review patient assessment results.</span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="right">
+
+        <div class="form-box">
+
+            <h2>Create Account</h2>
+
+            <p class="intro">
+                Enter your details to create your account.
+            </p>
+
+            <div id="message" class="message"></div>
+
+            <form id="signupForm">
+
+                <div class="field">
+                    <label>Full Name</label>
+                    <input
+                        type="text"
+                        id="full_name"
+                        placeholder="Enter your full name"
+                        required
+                    >
+                </div>
+
+                <div class="form-row">
+
+                    <div class="field">
+                        <label>Role</label>
+
+                        <select id="role" required>
+                            <option value="">Select role</option>
+                            <option value="Doctor">Doctor</option>
+                            <option value="Researcher">Researcher</option>
+                            <option value="Staff">Staff</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>Phone</label>
+
+                        <input
+                            type="tel"
+                            id="phone"
+                            placeholder="Phone number"
+                            required
+                        >
+                    </div>
+
+                </div>
+
+                <div class="field">
+
+                    <label>Email</label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        placeholder="Enter your email"
+                        required
+                    >
+
+                </div>
+
+                <div class="field">
+
+                    <label>Password</label>
+
+                    <div class="password-box">
+
+                        <input
+                            type="password"
+                            id="password"
+                            placeholder="Create a password"
+                            required
+                        >
+
+                        <span
+                            class="show-password"
+                            onclick="togglePassword('password', this)"
+                        >
+                            👁
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="field">
+
+                    <label>Confirm Password</label>
+
+                    <div class="password-box">
+
+                        <input
+                            type="password"
+                            id="confirm_password"
+                            placeholder="Confirm your password"
+                            required
+                        >
+
+                        <span
+                            class="show-password"
+                            onclick="togglePassword('confirm_password', this)"
+                        >
+                            👁
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="terms">
+
+                    <input
+                        type="checkbox"
+                        id="terms"
+                        required
+                    >
+
+                    <span>
+                        I agree to the
+                        <a href="#terms-info" id="termsLink">terms and conditions</a>
+                        and understand that account information will be
+                        stored securely.
+                    </span>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="create-btn"
+                >
+                    Create Account
+                </button>
+
+            </form>
+
+            <div class="login-link">
+
+                Already have an account?
+
+                <a href="/">
+                    Sign In
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+function togglePassword(id, element) {
+
+    const input = document.getElementById(id);
+
+    if (input.type === "password") {
+
+        input.type = "text";
+        element.textContent = "🙈";
+
+    } else {
+
+        input.type = "password";
+        element.textContent = "👁";
+
+    }
+}
+
+document.getElementById("termsLink").addEventListener("click", function(event) {
+    event.preventDefault();
+    const message = document.getElementById("message");
+    message.className = "message success";
+    message.textContent = "Terms: Account credentials are hashed and stored in MySQL. This platform is a research prototype trained on synthetic data and is not clinically validated.";
+    message.style.display = "block";
+});
+
+
+document
+.getElementById("signupForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const message = document.getElementById("message");
+
+    const fullName =
+        document.getElementById("full_name").value.trim();
+
+    const role =
+        document.getElementById("role").value;
+
+    const email =
+        document.getElementById("email").value.trim();
+
+    const phone =
+        document.getElementById("phone").value.trim();
+
+    const password =
+        document.getElementById("password").value;
+
+    const confirmPassword =
+        document.getElementById("confirm_password").value;
+
+    if (password !== confirmPassword) {
+
+        message.className = "message error";
+        message.textContent = "Passwords do not match.";
+        message.style.display = "block";
+
+        return;
+    }
+
+    try {
+
+        const response = await fetch("/signup", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                full_name: fullName,
+                role: role,
+                email: email,
+                phone: phone,
+                password: password,
+                confirm_password: confirmPassword
+
+            })
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            message.className = "message error";
+            message.textContent =
+                result.error || "Account creation failed.";
+
+            message.style.display = "block";
+
+            return;
+        }
+
+        message.className = "message success";
+        message.textContent =
+            "Account created successfully.";
+
+        message.style.display = "block";
+
+        setTimeout(function() {
+            window.location.href = "/";
+        }, 1200);
+
+    } catch (error) {
+
+        message.className = "message error";
+        message.textContent =
+            "Unable to connect to the server.";
+
+        message.style.display = "block";
+    }
+
+});
+
+</script>
+
+</body>
+</html>

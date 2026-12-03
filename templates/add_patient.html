@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add Patient | OSADetect</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#f5faf9;
+    color:#243b3b;
+}
+
+.layout{
+    display:flex;
+    min-height:100vh;
+}
+
+.sidebar{
+    width:245px;
+    background:#eaf5f3;
+    border-right:1px solid #d8e9e6;
+    padding:28px 18px;
+    position:fixed;
+    height:100vh;
+}
+
+.logo{
+    font-size:25px;
+    font-weight:700;
+    color:#245f5a;
+    padding-left:12px;
+}
+
+.subtitle{
+    font-size:11px;
+    color:#718684;
+    padding-left:12px;
+    margin:5px 0 35px;
+    letter-spacing:.5px;
+}
+
+.menu{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.menu a{
+    text-decoration:none;
+    color:#526765;
+    padding:13px 14px;
+    border-radius:10px;
+    font-size:14px;
+}
+
+.menu a:hover,
+.menu a.active{
+    background:white;
+    color:#23645e;
+    font-weight:600;
+}
+
+.main{
+    margin-left:245px;
+    width:calc(100% - 245px);
+    padding:35px 45px;
+}
+
+.page-header{
+    margin-bottom:25px;
+}
+
+.page-header h1{
+    font-size:27px;
+    color:#244b48;
+}
+
+.page-header p{
+    margin-top:7px;
+    color:#788987;
+    font-size:14px;
+}
+
+.card{
+    background:white;
+    border:1px solid #dceae7;
+    border-radius:14px;
+    padding:25px;
+}
+
+.section-title{
+    font-size:19px;
+    color:#315653;
+    margin-bottom:6px;
+}
+
+.section-description{
+    color:#788987;
+    font-size:13px;
+    margin-bottom:20px;
+}
+
+.patient-details{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+    margin-bottom:28px;
+    padding:20px;
+    background:#f4f9f8;
+    border:1px solid #dceae7;
+    border-radius:12px;
+}
+
+.field label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:#526174;
+    margin-bottom:8px;
+}
+
+.field input,
+.field select{
+    width:100%;
+    padding:12px 13px;
+    border:1px solid #d7e5e2;
+    border-radius:8px;
+    outline:none;
+    background:white;
+    color:#334b48;
+}
+
+.field input:focus,
+.field select:focus{
+    border-color:#6ea69f;
+}
+
+.upload-section{
+    margin-top:10px;
+    padding:30px;
+    border:2px dashed #b9d8d3;
+    border-radius:14px;
+    background:#f8fcfb;
+    text-align:center;
+}
+
+.upload-icon{
+    font-size:42px;
+    margin-bottom:12px;
+}
+
+.upload-section h3{
+    color:#315653;
+    font-size:18px;
+    margin-bottom:8px;
+}
+
+.upload-section p{
+    color:#788987;
+    font-size:13px;
+    margin-bottom:18px;
+}
+
+.file-label{
+    display:inline-block;
+    padding:12px 22px;
+    background:#4f9189;
+    color:white;
+    border-radius:9px;
+    cursor:pointer;
+    font-size:14px;
+    font-weight:600;
+}
+
+.file-label:hover{
+    background:#397c75;
+}
+
+#psg_file{
+    display:none;
+}
+
+.file-name{
+    margin-top:16px;
+    color:#39746d;
+    font-size:13px;
+    font-weight:600;
+}
+
+.analyze-btn{
+    width:100%;
+    margin-top:22px;
+    padding:15px;
+    border:none;
+    border-radius:10px;
+    background:#4f9189;
+    color:white;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+}
+
+.analyze-btn:hover{
+    background:#397c75;
+}
+
+.analyze-btn:disabled{
+    background:#a8c5c1;
+    cursor:not-allowed;
+}
+
+.result{
+    display:none;
+    margin-top:22px;
+    padding:25px;
+    border-radius:12px;
+    background:#f4f9f8;
+    border:1px solid #dceae7;
+    text-align:center;
+}
+
+.result.show{
+    display:block;
+}
+
+.result h2{
+    color:#315653;
+    margin-bottom:10px;
+}
+
+.prediction{
+    font-size:34px;
+    font-weight:800;
+    color:#39746d;
+    margin:14px 0;
+}
+
+.probability{
+    color:#647773;
+}
+
+.error{
+    color:#b34c43;
+    margin-top:15px;
+    font-size:14px;
+    text-align:center;
+}
+
+.success{
+    color:#39746d;
+    margin-top:15px;
+    font-size:14px;
+    text-align:center;
+}
+
+@media(max-width:900px){
+    .sidebar{
+        width:190px;
+    }
+
+    .main{
+        margin-left:190px;
+        width:calc(100% - 190px);
+        padding:25px;
+    }
+}
+
+@media(max-width:700px){
+    .sidebar{
+        display:none;
+    }
+
+    .main{
+        margin-left:0;
+        width:100%;
+        padding:20px;
+    }
+
+    .patient-details{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="layout">
+
+<aside class="sidebar">
+
+    <div class="logo">OSADetect</div>
+
+    <div class="subtitle">
+        SLEEP HEALTH MANAGEMENT
+    </div>
+
+    <nav class="menu">
+
+        <a href="/dashboard">
+            Dashboard
+        </a>
+
+        <a href="/add-patient" class="active">
+            Add Patient
+        </a>
+
+        <a href="/records">
+            Patient Records
+        </a>
+
+        <a href="/analysis">
+            Analysis
+        </a>
+
+        <a href="/signals">
+            PSG Signals
+        </a>
+
+        <a href="/logout">
+            Sign Out
+        </a>
+
+    </nav>
+
+</aside>
+
+
+<main class="main">
+
+    <div class="page-header">
+
+        <h1>Add Patient</h1>
+
+        <p>
+            Upload a patient's PSG data for automated sleep assessment.
+        </p>
+
+    </div>
+
+
+    <div class="card">
+
+        <!-- PATIENT DETAILS -->
+
+        <h3 class="section-title">
+            Patient Information
+        </h3>
+
+        <p class="section-description">
+            Enter the basic information of the patient.
+        </p>
+
+
+        <div class="patient-details">
+
+            <div class="field">
+
+                <label>
+                    Patient ID
+                </label>
+
+                <input
+                    type="text"
+                    id="patient_id"
+                    value="{{ prefill_patient.get('patient_id', '') if prefill_patient else '' }}"
+                    placeholder="Enter Patient ID"
+                    required
+                >
+
+            </div>
+
+
+            <div class="field">
+
+                <label>
+                    Patient Name
+                </label>
+
+                <input
+                    type="text"
+                    id="patient_name"
+                    value="{{ prefill_patient.get('patient_name', '') if prefill_patient else '' }}"
+                    placeholder="Enter Patient Name"
+                    required
+                >
+
+            </div>
+
+
+            <div class="field">
+
+                <label>
+                    Age
+                </label>
+
+                <input
+                    type="number"
+                    id="patient_age"
+                    min="1"
+                    max="120"
+                    value="{{ prefill_patient.get('age', '') if prefill_patient else '' }}"
+                    placeholder="Enter Age"
+                    required
+                >
+
+            </div>
+
+
+            <div class="field">
+
+                <label>
+                    Gender
+                </label>
+
+                <select id="patient_gender" required>
+
+                    <option value="">
+                        Select Gender
+                    </option>
+
+                    <option value="Male" {% if prefill_patient and prefill_patient.get('gender') == 'Male' %}selected{% endif %}>
+                        Male
+                    </option>
+
+                    <option value="Female" {% if prefill_patient and prefill_patient.get('gender') == 'Female' %}selected{% endif %}>
+                        Female
+                    </option>
+
+                    <option value="Other" {% if prefill_patient and prefill_patient.get('gender') == 'Other' %}selected{% endif %}>
+                        Other
+                    </option>
+
+                </select>
+
+            </div>
+
+        </div>
+
+
+        <!-- PSG FILE UPLOAD -->
+
+        <h3 class="section-title">
+            PSG Data
+        </h3>
+
+        <p class="section-description">
+            Upload a CSV or Excel file containing the 55 required PSG model features for one patient (optional clinical/AHI columns are stored separately).
+        </p>
+
+
+        <div class="upload-section">
+
+            <div class="upload-icon">
+                📄
+            </div>
+
+            <h3>
+                Upload PSG File
+            </h3>
+
+            <p>
+                Upload one patient's PSG data containing the 55 non-diagnostic physiological features.
+            </p>
+
+
+            <label
+                for="psg_file"
+                class="file-label"
+            >
+                Choose File
+            </label>
+
+            <a
+                href="/psg-template.csv"
+                class="file-label"
+                style="background:#ffffff; color:#39746d; border:1px solid #cfe0dd; margin-left:8px; text-decoration:none;"
+            >
+                Download 55-Feature Template CSV
+            </a>
+
+
+            <input
+                type="file"
+                id="psg_file"
+                accept=".csv,.xlsx,.xls"
+            >
+
+
+            <div
+                class="file-name"
+                id="fileName"
+            >
+                No file selected
+            </div>
+
+            <p style="margin-top:12px; margin-bottom:0; font-size:12px; color:#788987;">
+                Patient demographics alone are not sufficient for inference. Upload a single-row CSV/Excel file with all 55 non-diagnostic physiological PSG columns (categorical: <code>sex</code>, <code>cheyne_stokes_present</code>). Diagnostic AHI/RDI/apnea/hypopnea/desaturation columns are excluded from model inputs.
+            </p>
+
+        </div>
+
+
+        <button
+            type="button"
+            class="analyze-btn"
+            id="analyzeBtn"
+        >
+            Analyze PSG Data →
+        </button>
+
+
+        <div
+            class="result"
+            id="result"
+        >
+
+            <h2>
+                Prediction Result
+            </h2>
+
+            <div
+                class="prediction"
+                id="predictionText"
+            ></div>
+
+            <div
+                class="probability"
+                id="probabilityText"
+            ></div>
+
+            <div
+                class="probability"
+                id="clinicalAhiText"
+                style="margin-top:8px; font-size:13px;"
+            ></div>
+
+            <a
+                id="viewAnalysisLink"
+                href="/analysis"
+                style="display:none; margin-top:14px; text-decoration:none;"
+                class="file-label"
+            >
+                View Full Analysis →
+            </a>
+            <a
+                id="downloadPdfLink"
+                href="#"
+                style="display:none; margin-top:14px; margin-left:8px; text-decoration:none; background:#ffffff; color:#39746d; border:1px solid #cfe0dd;"
+                class="file-label"
+            >
+                Download PDF Report
+            </a>
+
+        </div>
+
+
+        <div
+            class="error"
+            id="error"
+        ></div>
+
+
+        <div
+            class="success"
+            id="success"
+        ></div>
+
+        <div style="margin-top:20px; padding:14px 16px; background:#fffdf5; border:1px solid #eee6c9; border-radius:10px; color:#756f58; font-size:12px; line-height:1.6;">
+            <strong>Research Prototype Notice:</strong> MedFormer-BiLSTM is a research prototype trained on synthetic data and is not clinically validated. Predictions are not a substitute for clinical diagnosis.
+        </div>
+
+    </div>
+
+</main>
+
+</div>
+
+
+<script>
+
+const fileInput = document.getElementById("psg_file");
+
+const fileName = document.getElementById("fileName");
+
+const analyzeBtn = document.getElementById("analyzeBtn");
+
+const result = document.getElementById("result");
+
+const predictionText = document.getElementById("predictionText");
+
+const probabilityText = document.getElementById("probabilityText");
+
+const error = document.getElementById("error");
+
+const success = document.getElementById("success");
+
+
+fileInput.addEventListener("change", function(){
+
+    error.textContent = "";
+
+    success.textContent = "";
+
+    result.classList.remove("show");
+
+    if(this.files.length > 0){
+
+        fileName.textContent =
+            "Selected file: " + this.files[0].name;
+
+    }else{
+
+        fileName.textContent =
+            "No file selected";
+
+    }
+
+});
+
+
+analyzeBtn.addEventListener("click", async function(){
+
+    error.textContent = "";
+
+    success.textContent = "";
+
+    result.classList.remove("show");
+
+
+    const patientId =
+        document.getElementById("patient_id").value.trim();
+
+    const patientName =
+        document.getElementById("patient_name").value.trim();
+
+    const age =
+        document.getElementById("patient_age").value;
+
+    const gender =
+        document.getElementById("patient_gender").value;
+
+    const file =
+        fileInput.files[0];
+
+
+    if(!patientId){
+
+        error.textContent =
+            "Please enter the Patient ID.";
+
+        return;
+
+    }
+
+
+    if(!patientName){
+
+        error.textContent =
+            "Please enter the Patient Name.";
+
+        return;
+
+    }
+
+
+    if(!age){
+
+        error.textContent =
+            "Please enter the patient's age.";
+
+        return;
+
+    }
+
+
+    if(!gender){
+
+        error.textContent =
+            "Please select the patient's gender.";
+
+        return;
+
+    }
+
+
+    if(!file){
+
+        error.textContent =
+            "Please upload a PSG CSV or Excel file.";
+
+        return;
+
+    }
+
+
+    const allowedTypes = [
+        ".csv",
+        ".xlsx",
+        ".xls"
+    ];
+
+    const fileExtension =
+        file.name.substring(
+            file.name.lastIndexOf(".")
+        ).toLowerCase();
+
+
+    if(!allowedTypes.includes(fileExtension)){
+
+        error.textContent =
+            "Please upload a CSV or Excel file.";
+
+        return;
+
+    }
+
+
+    const formData = new FormData();
+
+    formData.append(
+        "patient_id",
+        patientId
+    );
+
+    formData.append(
+        "patient_name",
+        patientName
+    );
+
+    formData.append(
+        "age",
+        age
+    );
+
+    formData.append(
+        "gender",
+        gender
+    );
+
+    formData.append(
+        "psg_file",
+        file
+    );
+
+
+    analyzeBtn.disabled = true;
+
+    analyzeBtn.textContent =
+        "Analyzing PSG Data...";
+
+
+    try{
+
+        const response = await fetch(
+            "/predict",
+            {
+                method:"POST",
+                body:formData
+            }
+        );
+
+
+        const data =
+            await response.json();
+
+
+        if(!response.ok || data.error){
+
+            error.textContent =
+                data.error ||
+                "Unable to process the PSG file.";
+
+            return;
+
+        }
+
+
+        result.classList.add("show");
+
+
+        predictionText.textContent =
+            data.prediction;
+
+
+        probabilityText.textContent =
+            "Model Prediction Probability: " +
+            data.probability +
+            "%";
+
+        const clinicalAhiText =
+            document.getElementById("clinicalAhiText");
+        if (clinicalAhiText) {
+            if (data.clinical_ahi !== null && data.clinical_ahi !== undefined) {
+                clinicalAhiText.textContent =
+                    "Clinical AHI Reference (Separate from Model): " +
+                    data.clinical_ahi +
+                    " events/hr (" +
+                    (data.ahi_severity || "N/A") +
+                    ")";
+            } else {
+                clinicalAhiText.textContent =
+                    "Clinical AHI Reference: Not provided in uploaded file";
+            }
+        }
+
+        const viewAnalysisLink =
+            document.getElementById("viewAnalysisLink");
+        if (viewAnalysisLink && data.redirect) {
+            viewAnalysisLink.href = data.redirect;
+            viewAnalysisLink.style.display = "inline-block";
+        }
+        const downloadPdfLink =
+            document.getElementById("downloadPdfLink");
+        if (downloadPdfLink && data.patient_id) {
+            downloadPdfLink.href =
+                "/patient/" +
+                encodeURIComponent(data.patient_id) +
+                "/report.pdf" +
+                (data.prediction_id ? "?prediction_id=" + encodeURIComponent(data.prediction_id) : "");
+            downloadPdfLink.style.display = "inline-block";
+        }
+
+
+        success.textContent =
+            "PSG data analyzed and saved successfully.";
+
+
+        result.scrollIntoView({
+            behavior:"smooth",
+            block:"center"
+        });
+
+
+    }catch(err){
+
+        error.textContent =
+            "Unable to connect to the prediction server.";
+
+    }finally{
+
+        analyzeBtn.disabled = false;
+
+        analyzeBtn.textContent =
+            "Analyze PSG Data →";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

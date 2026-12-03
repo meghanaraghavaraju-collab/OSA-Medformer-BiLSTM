@@ -1,0 +1,26 @@
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+
+# Python artifacts and virtual environment
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.pytest_cache/
+
+# Logs and local IDE files
+*.log
+.DS_Store
+Thumbs.db
+# Backup folders
+backup_74_features/
+backup_milestone2_backend/
+backup_milestone3_complete/
+
+# Local training data and split files
+data/
+X_*.npy
+y_*.npy
+subject_ids_*.npy

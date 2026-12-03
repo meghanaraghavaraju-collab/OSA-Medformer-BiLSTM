@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Analysis | OSADetect</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f5faf9;
+            color: #243b3b;
+        }
+
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            background: #eaf5f3;
+            border-right: 1px solid #d8e9e6;
+            padding: 28px 18px;
+            position: fixed;
+            height: 100vh;
+        }
+
+        .logo {
+            font-size: 25px;
+            font-weight: 700;
+            color: #245f5a;
+            padding-left: 12px;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: #718684;
+            padding-left: 12px;
+            margin-top: 5px;
+            margin-bottom: 35px;
+            letter-spacing: 0.5px;
+        }
+
+        .menu {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .menu a {
+            text-decoration: none;
+            color: #526765;
+            padding: 13px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .menu a:hover,
+        .menu a.active {
+            background: white;
+            color: #23645e;
+            font-weight: 600;
+        }
+
+        .main {
+            margin-left: 245px;
+            width: calc(100% - 245px);
+            padding: 35px 45px;
+        }
+
+        .header h1 {
+            font-size: 29px;
+            color: #244b48;
+        }
+
+        .header p {
+            margin-top: 7px;
+            color: #788987;
+            font-size: 14px;
+        }
+
+        .patient-header {
+            margin-top: 25px;
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .patient-title h2 {
+            color: #285652;
+            font-size: 21px;
+        }
+
+        .patient-title p {
+            margin-top: 7px;
+            color: #7a8987;
+            font-size: 13px;
+        }
+
+        .result-osa {
+            background: #fbe9e7;
+            color: #b34c43;
+            padding: 11px 24px;
+            border-radius: 25px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .result-normal {
+            background: #e5f4ed;
+            color: #39765d;
+            padding: 11px 24px;
+            border-radius: 25px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .result-pending {
+            background: #eef2f1;
+            color: #607671;
+            padding: 11px 24px;
+            border-radius: 25px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .clinical-card {
+            margin-top: 20px;
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 24px;
+        }
+
+        .clinical-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .history-table th {
+            background: #f0f7f5;
+            color: #506562;
+            font-size: 12px;
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+        }
+
+        .history-table td {
+            padding: 12px 14px;
+            border-top: 1px solid #edf2f1;
+            font-size: 13px;
+            color: #465957;
+        }
+
+        .pill-small {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .pill-osa {
+            background: #fbe9e7;
+            color: #b34c43;
+        }
+
+        .pill-normal {
+            background: #e5f4ed;
+            color: #39765d;
+        }
+
+        .probability-card {
+            margin-top: 20px;
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 24px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            color: #315653;
+            margin-bottom: 18px;
+            font-weight: 600;
+        }
+
+        .probability-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            color: #657875;
+            font-size: 13px;
+        }
+
+        .probability-value {
+            font-size: 25px;
+            font-weight: 700;
+            color: #397b73;
+        }
+
+        .progress {
+            width: 100%;
+            height: 13px;
+            background: #e8f0ee;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: #4f9189;
+            border-radius: 20px;
+            width: 0%;
+            transition: width 0.6s ease;
+        }
+
+        .info-grid {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .info-card {
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        .info-card span,
+        .finding span {
+            display: block;
+            color: #82918f;
+            font-size: 11px;
+            margin-bottom: 8px;
+        }
+
+        .info-card strong,
+        .finding strong {
+            color: #355552;
+            font-size: 16px;
+        }
+
+        .findings {
+            margin-top: 22px;
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 24px;
+        }
+
+        .findings-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .finding {
+            background: #f4f9f8;
+            border-radius: 11px;
+            padding: 17px;
+        }
+
+        .model-card {
+            margin-top: 22px;
+            background: #edf6f4;
+            border-radius: 14px;
+            padding: 23px;
+        }
+
+        .model-card h3 {
+            color: #315b56;
+            margin-bottom: 16px;
+            font-size: 16px;
+        }
+
+        .pipeline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #d5e6e2;
+            border-radius: 9px;
+            padding: 11px 16px;
+            color: #39746d;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .arrow {
+            color: #6c9993;
+            font-weight: bold;
+        }
+
+        .notice {
+            margin-top: 20px;
+            padding: 16px 18px;
+            background: #fffdf5;
+            border: 1px solid #eee6c9;
+            border-radius: 10px;
+            color: #756f58;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .empty {
+            margin-top: 25px;
+            background: white;
+            border: 1px solid #dceae7;
+            border-radius: 14px;
+            padding: 70px 20px;
+            text-align: center;
+        }
+
+        .empty h2 {
+            color: #506562;
+            margin-bottom: 10px;
+        }
+
+        .empty p {
+            color: #82918f;
+        }
+
+        .back-button {
+            display: inline-block;
+            margin-top: 20px;
+            background: #4f9189;
+            color: white;
+            padding: 11px 20px;
+            border-radius: 9px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .back-button:hover {
+            background: #397c75;
+        }
+
+        .eval-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .graphs-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .graph-card {
+            background: #f4f9f8;
+            border: 1px solid #dceae7;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .graph-card h4 {
+            font-size: 13px;
+            color: #315653;
+            margin-bottom: 10px;
+        }
+
+        .graph-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            background: white;
+            border: 1px solid #e4ecea;
+            display: block;
+        }
+
+        .ahi-tiers {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .ahi-tier-pill {
+            border: 1px solid #dceae7;
+            background: #f8fcfb;
+            border-radius: 9px;
+            padding: 10px 12px;
+            font-size: 12px;
+            color: #657875;
+        }
+
+        .ahi-tier-pill strong {
+            display: block;
+            color: #315653;
+            margin-bottom: 2px;
+        }
+
+        .ahi-tier-pill.active-tier {
+            background: #e5f4ed;
+            border-color: #4f9189;
+            color: #244b48;
+        }
+
+        .ahi-tier-pill.active-severe {
+            background: #fbe9e7;
+            border-color: #b34c43;
+            color: #7c2d26;
+        }
+
+        .attr-bar-track {
+            width: 110px;
+            height: 8px;
+            background: #edf2f1;
+            border-radius: 10px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .attr-bar-fill-osa {
+            height: 100%;
+            background: #c85c52;
+        }
+
+        .attr-bar-fill-norm {
+            height: 100%;
+            background: #4f9189;
+        }
+
+        .compare-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 12px;
+            align-items: end;
+            margin-bottom: 18px;
+        }
+
+        .compare-field label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #526765;
+            margin-bottom: 6px;
+        }
+
+        .compare-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d7e5e2;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #334b48;
+            font-size: 13px;
+        }
+
+        .compare-btn {
+            border: none;
+            background: #4f9189;
+            color: white;
+            padding: 11px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .compare-btn:hover {
+            background: #397c75;
+        }
+
+        .delta-up {
+            color: #b34c43;
+            font-weight: 600;
+        }
+
+        .delta-down {
+            color: #39765d;
+            font-weight: 600;
+        }
+
+        @media (max-width: 1000px) {
+            .info-grid,
+            .findings-grid,
+            .clinical-grid,
+            .eval-metrics-grid,
+            .ahi-tiers {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .graphs-grid,
+            .compare-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .sidebar {
+                display: none;
+            }
+
+            .main {
+                margin-left: 0;
+                width: 100%;
+                padding: 22px;
+            }
+
+            .patient-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 18px;
+            }
+
+            .info-grid,
+            .findings-grid,
+            .clinical-grid,
+            .eval-metrics-grid,
+            .graphs-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <aside class="sidebar">
+
+        <div class="logo">
+            OSADetect
+        </div>
+
+        <div class="subtitle">
+            SLEEP HEALTH MANAGEMENT
+        </div>
+
+        <nav class="menu">
+
+            <a href="/dashboard">
+                Dashboard
+            </a>
+
+            <a href="/add-patient">
+                Add Patient
+            </a>
+
+            <a href="/records">
+                Patient Records
+            </a>
+
+            <a href="/analysis" class="active">
+                Analysis
+            </a>
+
+            <a href="/signals">
+                PSG Signals
+            </a>
+
+            <a href="/logout">
+                Sign Out
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <main class="main">
+
+        <div class="header">
+
+            <h1>
+                Patient Analysis
+            </h1>
+
+            <p>
+                Detailed sleep assessment and OSA detection results.
+            </p>
+
+        </div>
+
+        {% if patient %}
+        {% set view_pred = active_prediction if active_prediction else patient %}
+        {% set active_prob = view_pred.get("probability") %}
+        {% set active_ahi = active_prediction.get("ahi_tst") if active_prediction else patient.get("clinical_ahi") %}
+        {% set active_sev = view_pred.get("ahi_severity") %}
+        {% set mf = view_pred.get("model_features", {}) %}
+        {% set cm = view_pred.get("clinical_metrics", {}) %}
+
+        <div class="patient-header">
+
+            <div class="patient-title">
+
+                <h2>
+                    {{ patient.get("patient_name", "Patient") }}
+                </h2>
+
+                <p>
+                    Patient ID: {{ patient.get("patient_id", "-") }}
+                    {% if active_prediction %}
+                    &bull; Snapshot #{{ active_prediction.get("id") }} ({{ active_prediction.get("created_at") }})
+                    {% endif %}
+                </p>
+
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                {% if view_pred.get("prediction") == "OSA" %}
+                <div class="result-osa">
+                    OSA Detected
+                </div>
+                {% elif view_pred.get("prediction") == "Normal" %}
+                <div class="result-normal">
+                    Normal
+                </div>
+                {% else %}
+                <div class="result-pending">
+                    Pending Assessment
+                </div>
+                {% endif %}
+                <a
+                    href="/patient/{{ patient.get('patient_id', '') | urlencode }}/report.pdf{% if active_prediction %}?prediction_id={{ active_prediction.get('id') }}{% endif %}"
+                    class="back-button"
+                    style="margin-top:0;">
+                    Download PDF Report
+                </a>
+            </div>
+
+        </div>
+
+        <div class="probability-card">
+
+            <div class="section-title">
+                Model Detection Probability (55 Non-Diagnostic Features)
+            </div>
+
+            <div class="probability-row">
+
+                <span>
+                    MedFormer-BiLSTM predicted OSA probability (excludes AHI &amp; diagnostic columns)
+                </span>
+
+                <span class="probability-value">
+                    {% if active_prob is not none %}{{ active_prob }}%{% else %}-{% endif %}
+                </span>
+
+            </div>
+
+            <div class="progress">
+
+                <div
+                    class="progress-bar"
+                    id="probabilityBar">
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="clinical-card">
+
+            <div class="section-title">
+                Clinical AHI Reference (Separate from Model Inputs)
+            </div>
+
+            <div class="clinical-grid">
+
+                <div class="finding">
+                    <span>Clinical AHI (Total Sleep Time)</span>
+                    <strong>
+                        {% if active_ahi is not none %}
+                            {{ active_ahi }} events/hr
+                        {% else %}
+                            Not Provided
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>AASM Clinical Severity Tier</span>
+                    <strong>
+                        {{ active_sev or "Not Provided" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Model Version</span>
+                    <strong>
+                        {{ view_pred.get("model_version") or "MedFormer-BiLSTM-55f" }}
+                    </strong>
+                </div>
+
+            </div>
+
+            <div class="ahi-tiers">
+                <div class="ahi-tier-pill {% if ahi_details and ahi_details.tier == 'Normal' %}active-tier{% endif %}">
+                    <strong>Normal</strong>
+                    AHI &lt; 5 events/hr
+                </div>
+                <div class="ahi-tier-pill {% if ahi_details and ahi_details.tier == 'Mild' %}active-tier{% endif %}">
+                    <strong>Mild</strong>
+                    AHI 5 &ndash; 14.9 events/hr
+                </div>
+                <div class="ahi-tier-pill {% if ahi_details and ahi_details.tier == 'Moderate' %}active-severe{% endif %}">
+                    <strong>Moderate</strong>
+                    AHI 15 &ndash; 29.9 events/hr
+                </div>
+                <div class="ahi-tier-pill {% if ahi_details and ahi_details.tier == 'Severe' %}active-severe{% endif %}">
+                    <strong>Severe</strong>
+                    AHI &ge; 30 events/hr
+                </div>
+            </div>
+
+        </div>
+
+        <div class="info-grid">
+
+            <div class="info-card">
+
+                <span>
+                    Patient ID
+                </span>
+
+                <strong>
+                    {{ patient.get("patient_id", "-") }}
+                </strong>
+
+            </div>
+
+            <div class="info-card">
+
+                <span>
+                    Patient Name
+                </span>
+
+                <strong>
+                    {{ patient.get("patient_name", "-") }}
+                </strong>
+
+            </div>
+
+            <div class="info-card">
+
+                <span>
+                    Age
+                </span>
+
+                <strong>
+                    {{ patient.get("age", "-") }}
+                </strong>
+
+            </div>
+
+            <div class="info-card">
+
+                <span>
+                    Gender
+                </span>
+
+                <strong>
+                    {{ patient.get("gender", "-") }}
+                </strong>
+
+            </div>
+
+        </div>
+
+        <div class="findings">
+
+            <div class="section-title">
+                Key Physiological Model Inputs (55-Feature Subset)
+            </div>
+
+            <div class="findings-grid">
+
+                <div class="finding">
+                    <span>Mean SpO₂ (TST)</span>
+                    <strong>
+                        {{ mf.get("spo2_mean_tst") if mf.get("spo2_mean_tst") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Minimum SpO₂ (TST)</span>
+                    <strong>
+                        {{ mf.get("spo2_min_tst") if mf.get("spo2_min_tst") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Sleep Efficiency (TST)</span>
+                    <strong>
+                        {{ mf.get("sleep_efficiency_tst") if mf.get("sleep_efficiency_tst") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Total Sleep Time</span>
+                    <strong>
+                        {{ mf.get("total_sleep_time") if mf.get("total_sleep_time") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Mean Heart Rate</span>
+                    <strong>
+                        {{ mf.get("heart_rate_mean") if mf.get("heart_rate_mean") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Time Below 90% SpO₂</span>
+                    <strong>
+                        {{ mf.get("time_below_90pct") if mf.get("time_below_90pct") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>REM Sleep (%)</span>
+                    <strong>
+                        {{ mf.get("tst_pct_rem") if mf.get("tst_pct_rem") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Cheyne-Stokes Present</span>
+                    <strong>
+                        {{ mf.get("cheyne_stokes_present") if mf.get("cheyne_stokes_present") is not none else "-" }}
+                    </strong>
+                </div>
+
+            </div>
+
+            <div class="section-title" style="margin-top:22px;">
+                Optional Clinical Reference Columns (Excluded from Model Inputs)
+            </div>
+
+            <div class="findings-grid">
+
+                <div class="finding">
+                    <span>AHI - Total Sleep</span>
+                    <strong>
+                        {{ cm.get("ahi_tst") if cm.get("ahi_tst") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>AHI - REM</span>
+                    <strong>
+                        {{ cm.get("ahi_rem") if cm.get("ahi_rem") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>AHI - NREM</span>
+                    <strong>
+                        {{ cm.get("ahi_nrem") if cm.get("ahi_nrem") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>RDI - Total Sleep</span>
+                    <strong>
+                        {{ cm.get("rdi_tst") if cm.get("rdi_tst") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Desaturation Index</span>
+                    <strong>
+                        {{ cm.get("desaturation_index") if cm.get("desaturation_index") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Total Apneas</span>
+                    <strong>
+                        {{ cm.get("apnea_total_count") if cm.get("apnea_total_count") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Obstructive Apneas</span>
+                    <strong>
+                        {{ cm.get("apnea_obstructive_count") if cm.get("apnea_obstructive_count") is not none else "-" }}
+                    </strong>
+                </div>
+
+                <div class="finding">
+                    <span>Hypopneas</span>
+                    <strong>
+                        {{ cm.get("hypopnea_count") if cm.get("hypopnea_count") is not none else "-" }}
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+        {% if explanation and explanation.get("top_features") %}
+        <div class="findings" id="aiExplanationCard">
+            <div class="section-title">
+                AI Prediction Explanation (55-Feature Integrated Gradients)
+            </div>
+            <p style="font-size:12px; color:#657875; margin-bottom:14px;">
+                {{ explanation.method }} &bull; Training-Mean Baseline Logit: <strong>{{ explanation.baseline_logit }}</strong>
+                &rarr; Patient Logit: <strong>{{ explanation.patient_logit }}</strong>
+                (Completeness error: {{ explanation.completeness_error }})
+            </p>
+            <div style="overflow-x:auto;">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Physiological Feature</th>
+                            <th>Measured Value</th>
+                            <th>Scaled z</th>
+                            <th>Attribution</th>
+                            <th>Impact Share</th>
+                            <th>Direction</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set max_share = explanation.top_features[0].importance_pct if explanation.top_features[0].importance_pct > 0 else 1 %}
+                        {% for item in explanation.top_features %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ item.feature }}</code></td>
+                            <td>{{ item.raw_value }}</td>
+                            <td>{{ item.scaled_z }}</td>
+                            <td class="{{ 'delta-up' if item.attribution >= 0 else 'delta-down' }}">{{ "%+.4f"|format(item.attribution) }}</td>
+                            <td>
+                                <span class="attr-bar-track">
+                                    <span class="{{ 'attr-bar-fill-osa' if item.attribution >= 0 else 'attr-bar-fill-norm' }}" style="display:block; width:{{ ((item.importance_pct / max_share) * 100)|round(1) }}%;"></span>
+                                </span>
+                                <span style="margin-left:6px;">{{ item.importance_pct }}%</span>
+                            </td>
+                            <td>
+                                {% if item.attribution >= 0 %}
+                                    <span class="pill-small pill-osa">{{ item.direction }}</span>
+                                {% else %}
+                                    <span class="pill-small pill-normal">{{ item.direction }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <details style="margin-top:14px;">
+                <summary style="cursor:pointer; font-size:13px; color:#39746d; font-weight:600;">
+                    View All {{ explanation.feature_count }} Model Input Feature Attributions
+                </summary>
+                <div style="overflow-x:auto; margin-top:10px;">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Feature</th>
+                                <th>Value</th>
+                                <th>Attribution</th>
+                                <th>Share (%)</th>
+                                <th>Direction</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in explanation.all_features %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><code>{{ item.feature }}</code></td>
+                                <td>{{ item.raw_value }}</td>
+                                <td>{{ "%+.4f"|format(item.attribution) }}</td>
+                                <td>{{ item.importance_pct }}%</td>
+                                <td>{{ item.direction }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+        {% endif %}
+
+        <div class="findings">
+
+            <div class="section-title">
+                Prediction History
+            </div>
+
+            {% if prediction_history %}
+            <div style="overflow-x:auto;">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Model Prediction</th>
+                            <th>Model Probability</th>
+                            <th>Clinical AHI</th>
+                            <th>AHI Severity</th>
+                            <th>Source File</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in prediction_history %}
+                        <tr>
+                            <td>{{ item.get("created_at") or "-" }}</td>
+                            <td>
+                                {% if item.get("prediction") == "OSA" %}
+                                    <span class="pill-small pill-osa">OSA</span>
+                                {% else %}
+                                    <span class="pill-small pill-normal">Normal</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ item.get("probability") }}%</td>
+                            <td>
+                                {% if item.get("ahi_tst") is not none %}
+                                    {{ item.get("ahi_tst") }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>{{ item.get("ahi_severity") or "Not Provided" }}</td>
+                            <td>{{ item.get("source_file") or "-" }}</td>
+                            <td>
+                                <a href="/analysis?patient_id={{ patient.get('patient_id', '') | urlencode }}&prediction_id={{ item.get('id') }}" style="color:#39746d; font-weight:600; font-size:12px;">Snapshot</a>
+                                &nbsp;|&nbsp;
+                                <a href="/patient/{{ patient.get('patient_id', '') | urlencode }}/report.pdf?prediction_id={{ item.get('id') }}" style="color:#39746d; font-weight:600; font-size:12px;">PDF</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="color:#788987; font-size:13px;">No PSG predictions recorded for this patient yet.</p>
+            {% endif %}
+
+        </div>
+
+        <div class="model-card">
+
+            <h3>
+                Detection Pipeline
+            </h3>
+
+            <div class="pipeline">
+
+                <div class="step">
+                    Multimodal PSG Data
+                </div>
+
+                <div class="arrow">
+                    →
+                </div>
+
+                <div class="step">
+                    Data Processing
+                </div>
+
+                <div class="arrow">
+                    →
+                </div>
+
+                <div class="step">
+                    Medformer
+                </div>
+
+                <div class="arrow">
+                    →
+                </div>
+
+                <div class="step">
+                    BiLSTM
+                </div>
+
+                <div class="arrow">
+                    →
+                </div>
+
+                <div class="step">
+                    OSA / Normal
+                </div>
+
+            </div>
+
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a
+                href="/records"
+                class="back-button">
+                Back to Patient Records
+            </a>
+            <a
+                href="/add-patient?patient_id={{ patient.get('patient_id', '') | urlencode }}"
+                class="back-button"
+                style="background:#ffffff; color:#39746d; border:1px solid #cfe0dd;">
+                Run New PSG Assessment
+            </a>
+        </div>
+
+        {% else %}
+
+        <div class="empty">
+
+            <h2>
+                No Patient Records Available
+            </h2>
+
+            <p>
+                Add and analyze a patient first.
+            </p>
+
+            <a
+                href="/add-patient"
+                class="back-button">
+                Add Patient
+            </a>
+
+        </div>
+
+        {% endif %}
+
+        <div class="findings" id="recordComparisonCard">
+            <div class="section-title">
+                Compare Two Records (Actual MySQL Data)
+            </div>
+            {% if user_predictions and user_predictions|length >= 2 %}
+            <div class="compare-controls">
+                <div class="compare-field">
+                    <label for="compareLeftSelect">Record A (Baseline / Earlier)</label>
+                    <select id="compareLeftSelect">
+                        {% for pitem in user_predictions %}
+                        <option value="{{ pitem.id }}" {% if compare_left_id == (pitem.id|string) %}selected{% endif %}>
+                            #{{ pitem.id }} &bull; {{ pitem.patient_name }} ({{ pitem.patient_id }}) &bull; {{ pitem.prediction }} {{ pitem.probability }}% &bull; {{ pitem.created_at }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="compare-field">
+                    <label for="compareRightSelect">Record B (Comparison / Target)</label>
+                    <select id="compareRightSelect">
+                        {% for pitem in user_predictions %}
+                        <option value="{{ pitem.id }}" {% if compare_right_id == (pitem.id|string) %}selected{% endif %}>
+                            #{{ pitem.id }} &bull; {{ pitem.patient_name }} ({{ pitem.patient_id }}) &bull; {{ pitem.prediction }} {{ pitem.probability }}% &bull; {{ pitem.created_at }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="button" class="compare-btn" id="compareBtn">Compare Records</button>
+            </div>
+            <div id="comparisonResult">
+                {% if comparison_data %}
+                <div style="overflow-x:auto;">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Metric / Measurement</th>
+                                <th>Record A (#{{ comparison_data.left.id }} &bull; {{ comparison_data.left.patient_id }})</th>
+                                <th>Record B (#{{ comparison_data.right.id }} &bull; {{ comparison_data.right.patient_id }})</th>
+                                <th>Difference (B &minus; A)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Model Prediction</strong></td>
+                                <td>{{ comparison_data.left.prediction }}</td>
+                                <td>{{ comparison_data.right.prediction }}</td>
+                                <td>{{ "Changed" if comparison_data.summary.prediction_changed else "Unchanged" }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Model Probability (%)</strong></td>
+                                <td>{{ comparison_data.left.probability }}%</td>
+                                <td>{{ comparison_data.right.probability }}%</td>
+                                <td class="{{ 'delta-up' if comparison_data.summary.probability_delta > 0 else 'delta-down' }}">{{ "%+.2f"|format(comparison_data.summary.probability_delta) }}%</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Clinical AHI / Tier</strong></td>
+                                <td>{{ comparison_data.left.ahi_tst if comparison_data.left.ahi_tst is not none else "Not Provided" }} ({{ comparison_data.left.ahi_severity or "-" }})</td>
+                                <td>{{ comparison_data.right.ahi_tst if comparison_data.right.ahi_tst is not none else "Not Provided" }} ({{ comparison_data.right.ahi_severity or "-" }})</td>
+                                <td>{% if comparison_data.summary.ahi_delta is not none %}{{ "%+.2f"|format(comparison_data.summary.ahi_delta) }}{% else %}-{% endif %}</td>
+                            </tr>
+                            {% for row in comparison_data.physiological_differences[:15] %}
+                            <tr>
+                                <td><code>{{ row.feature }}</code></td>
+                                <td>{{ row.left_value if row.left_value is not none else "-" }}</td>
+                                <td>{{ row.right_value if row.right_value is not none else "-" }}</td>
+                                <td>{% if row.delta is not none %}{{ "%+.4f"|format(row.delta) }}{% else %}-{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <p style="color:#788987; font-size:13px;">
+                At least 2 saved PSG predictions in MySQL are required to compare records side-by-side.
+            </p>
+            {% endif %}
+        </div>
+
+        {% if evaluation_metrics or evaluation_graphs %}
+        <div class="findings">
+            <div class="section-title">
+                Model Evaluation Metrics &amp; Graphs (Milestone 2 Test Set)
+            </div>
+
+            {% if evaluation_metrics %}
+            <div class="eval-metrics-grid">
+                <div class="finding">
+                    <span>Test Accuracy</span>
+                    <strong>{{ "%.2f"|format(evaluation_metrics.get("accuracy", 0) * 100) }}%</strong>
+                </div>
+                <div class="finding">
+                    <span>Precision</span>
+                    <strong>{{ "%.2f"|format(evaluation_metrics.get("precision", 0) * 100) }}%</strong>
+                </div>
+                <div class="finding">
+                    <span>Recall</span>
+                    <strong>{{ "%.2f"|format(evaluation_metrics.get("recall", 0) * 100) }}%</strong>
+                </div>
+                <div class="finding">
+                    <span>F1-Score</span>
+                    <strong>{{ "%.2f"|format(evaluation_metrics.get("f1_score", 0) * 100) }}%</strong>
+                </div>
+                <div class="finding">
+                    <span>ROC-AUC</span>
+                    <strong>{{ "%.4f"|format(evaluation_metrics.get("roc_auc", 0)) }}</strong>
+                </div>
+                <div class="finding">
+                    <span>Test Samples / Features</span>
+                    <strong>{{ evaluation_metrics.get("test_samples", "-") }} / {{ evaluation_metrics.get("input_features", 55) }}</strong>
+                </div>
+                <div class="finding">
+                    <span>Best Epoch</span>
+                    <strong>{{ model_metadata.get("best_epoch", "-") }} / {{ model_metadata.get("epochs_completed", "-") }}</strong>
+                </div>
+                <div class="finding">
+                    <span>Model Parameters</span>
+                    <strong>{{ "{:,}".format(model_metadata.get("parameter_count", 0)) if model_metadata.get("parameter_count") else "-" }}</strong>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if evaluation_graphs %}
+            <div class="graphs-grid">
+                {% for graph in evaluation_graphs %}
+                <div class="graph-card">
+                    <h4>{{ graph.title }}</h4>
+                    <img src="/evaluation-graphs/{{ graph.filename }}" alt="{{ graph.title }}">
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="notice">
+
+            <strong>
+                Research Prototype Notice:
+            </strong>
+
+            This MedFormer-BiLSTM application is a research and educational prototype trained on synthetic data
+            (<code>data/psg_dataset.csv</code>, 55 non-diagnostic physiological features; 19 AHI, RDI, apnea, hypopnea,
+            and desaturation columns excluded from model inputs) and is <strong>not clinically validated</strong>.
+            Displayed predictions and evaluation metrics should not be used as a substitute for professional clinical
+            diagnosis or medical advice.
+
+        </div>
+
+    </main>
+
+</div>
+
+{% if patient %}
+{% set view_pred = active_prediction if active_prediction else patient %}
+
+<script>
+    const probability = Number(
+        "{{ view_pred.get('probability') if view_pred.get('probability') is not none else 0 }}"
+    );
+
+    const probabilityBar =
+        document.getElementById("probabilityBar");
+
+    if (probabilityBar) {
+        probabilityBar.style.width =
+            Math.min(Math.max(probability, 0), 100) + "%";
+    }
+</script>
+
+{% endif %}
+
+<script>
+const compareBtn = document.getElementById("compareBtn");
+if (compareBtn) {
+    compareBtn.addEventListener("click", async function () {
+        const leftId = document.getElementById("compareLeftSelect").value;
+        const rightId = document.getElementById("compareRightSelect").value;
+        const target = document.getElementById("comparisonResult");
+        try {
+            const resp = await fetch(
+                "/api/predictions/compare?left_id=" + encodeURIComponent(leftId) +
+                "&right_id=" + encodeURIComponent(rightId)
+            );
+            const data = await resp.json();
+            if (!resp.ok) {
+                target.innerHTML = "<p style='color:#b34c43;font-size:13px;'>" + (data.error || "Comparison failed.") + "</p>";
+                return;
+            }
+            const fmtDelta = (v, dec) => (v === null || v === undefined) ? "-" : (v >= 0 ? "+" : "") + Number(v).toFixed(dec);
+            let rowsHtml = "";
+            rowsHtml += "<tr><td><strong>Model Prediction</strong></td><td>" + data.left.prediction + "</td><td>" + data.right.prediction + "</td><td>" + (data.summary.prediction_changed ? "Changed" : "Unchanged") + "</td></tr>";
+            rowsHtml += "<tr><td><strong>Model Probability (%)</strong></td><td>" + data.left.probability + "%</td><td>" + data.right.probability + "%</td><td>" + fmtDelta(data.summary.probability_delta, 2) + "%</td></tr>";
+            rowsHtml += "<tr><td><strong>Clinical AHI / Tier</strong></td><td>" + (data.left.ahi_tst ?? "Not Provided") + " (" + (data.left.ahi_severity || "-") + ")</td><td>" + (data.right.ahi_tst ?? "Not Provided") + " (" + (data.right.ahi_severity || "-") + ")</td><td>" + fmtDelta(data.summary.ahi_delta, 2) + "</td></tr>";
+            (data.physiological_differences || []).slice(0, 15).forEach(function (r) {
+                rowsHtml += "<tr><td><code>" + r.feature + "</code></td><td>" + (r.left_value ?? "-") + "</td><td>" + (r.right_value ?? "-") + "</td><td>" + fmtDelta(r.delta, 4) + "</td></tr>";
+            });
+            target.innerHTML =
+                "<div style='overflow-x:auto;'><table class='history-table'><thead><tr>" +
+                "<th>Metric / Measurement</th>" +
+                "<th>Record A (#" + data.left.id + " &bull; " + data.left.patient_id + ")</th>" +
+                "<th>Record B (#" + data.right.id + " &bull; " + data.right.patient_id + ")</th>" +
+                "<th>Difference (B &minus; A)</th>" +
+                "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>";
+        } catch (err) {
+            target.innerHTML = "<p style='color:#b34c43;font-size:13px;'>Unable to compare records.</p>";
+        }
+    });
+}
+</script>
+
+</body>
+</html>
