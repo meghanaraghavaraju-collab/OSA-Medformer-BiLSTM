@@ -36,12 +36,14 @@ from database import (
     get_patient_by_patient_id,
     get_prediction_by_id,
     get_prediction_history,
+    get_storage_info,
     get_user_by_email,
     get_user_by_id,
     init_db,
     list_patients,
     list_user_predictions,
     save_prediction,
+    test_connection,
     update_patient,
     upsert_patient,
 )
@@ -476,6 +478,24 @@ def create_app(initialize_database: bool = True) -> Flask:
     model_bundle = load_model_bundle()
     flask_app.config["MODEL_BUNDLE"] = model_bundle
     flask_app.config["EVALUATION_ARTIFACTS"] = load_evaluation_artifacts()
+
+    @flask_app.context_processor
+    def inject_storage_info() -> Dict[str, Any]:
+        return {"storage_info": get_storage_info()}
+
+    @flask_app.route("/health", methods=["GET"])
+    def health_check():
+        db_info = test_connection()
+        storage = get_storage_info()
+        return jsonify(
+            {
+                "status": "ok",
+                "database_backend": storage["backend"],
+                "temporary_demo": storage["is_temporary_demo"],
+                "db_ok": db_info.get("ok") == 1,
+                "model_features": len(flask_app.config["MODEL_BUNDLE"]["feature_columns"]),
+            }
+        )
 
     def get_current_user() -> Optional[Dict[str, Any]]:
         user_id = session.get("user_id")
@@ -1120,4 +1140,6 @@ app = create_app(initialize_database=True)
 
 if __name__ == "__main__":
     debug_enabled = os.environ.get("FLASK_DEBUG", "False").strip().lower() in {"1", "true", "yes"}
-    app.run(host="127.0.0.1", port=5000, debug=debug_enabled)
+    port = int(os.environ.get("PORT", "5000"))
+    host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
+    app.run(host=host, port=port, debug=debug_enabled)

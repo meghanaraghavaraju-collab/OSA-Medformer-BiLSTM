@@ -18,6 +18,14 @@ Thumbs.db
 backup_74_features/
 backup_milestone2_backend/
 backup_milestone3_complete/
+backup_milestone4_complete/
+
+# Temporary SQLite demo files
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
 
 # Local training data and split files
 data/

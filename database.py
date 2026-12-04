@@ -1,23 +1,31 @@
 import json
 import os
 import re
+import sqlite3
+import tempfile
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Dict, Iterator, List, Optional
 
-import mysql.connector
 from dotenv import load_dotenv
-from mysql.connector import Error as MySQLError
-from mysql.connector import pooling
+
+try:
+    import mysql.connector
+    from mysql.connector import Error as MySQLError
+    from mysql.connector import pooling
+except ImportError:  # pragma: no cover - optional when running SQLite-only demo
+    mysql = None  # type: ignore[assignment]
+    MySQLError = Exception  # type: ignore[assignment,misc]
+    pooling = None  # type: ignore[assignment]
 
 
 _ENV_LOADED = False
-_POOL: Optional[pooling.MySQLConnectionPool] = None
+_POOL: Optional[Any] = None
 _POOL_SIGNATURE: Optional[tuple] = None
 
 
 class DatabaseError(RuntimeError):
-    """Raised when a MySQL configuration, connection, or query error occurs."""
+    """Raised when a database configuration, connection, or query error occurs."""
 
 
 class DuplicateRecordError(DatabaseError):
@@ -29,6 +37,113 @@ def _ensure_env_loaded() -> None:
     if not _ENV_LOADED:
         load_dotenv(override=False)
         _ENV_LOADED = True
+
+
+def get_db_backend() -> str:
+    """Select active database backend: 'sqlite' (Render/demo) or 'mysql' (local)."""
+    _ensure_env_loaded()
+    explicit = os.environ.get("DB_BACKEND", "").strip().lower()
+    if explicit == "sqlite":
+        return "sqlite"
+    if explicit == "mysql":
+        return "mysql"
+
+    is_render = os.environ.get("RENDER", "").strip().lower() in {"1", "true", "yes"}
+    has_sqlite_path = bool(os.environ.get("SQLITE_DB_PATH", "").strip())
+    if is_render or has_sqlite_path:
+        return "sqlite"
+    if os.environ.get("MYSQL_USER", "").strip():
+        return "mysql"
+    return "sqlite"
+
+
+def get_sqlite_db_path() -> str:
+    """Return path to temporary demo SQLite database (defaults to OS temp directory)."""
+    _ensure_env_loaded()
+    custom_path = os.environ.get("SQLITE_DB_PATH", "").strip()
+    if custom_path:
+        parent = os.path.dirname(os.path.abspath(custom_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        return custom_path
+    return os.path.join(tempfile.gettempdir(), "osa_detection_demo.db")
+
+
+def get_storage_info() -> Dict[str, Any]:
+    """Return non-sensitive metadata about the active database backend."""
+    backend = get_db_backend()
+    if backend == "sqlite":
+        return {
+            "backend": "sqlite",
+            "is_temporary_demo": True,
+            "location": get_sqlite_db_path(),
+        }
+    return {
+        "backend": "mysql",
+        "is_temporary_demo": False,
+        "location": os.environ.get("MYSQL_DATABASE", "osa_detection").strip() or "osa_detection",
+    }
+
+
+class _SQLiteCursorAdapter:
+    """Adapter translating %s placeholders and dictionary cursor mode for sqlite3."""
+
+    def __init__(self, cursor: sqlite3.Cursor, dictionary: bool = False) -> None:
+        self._cursor = cursor
+        self._dictionary = dictionary
+
+    @property
+    def lastrowid(self) -> int:
+        return int(self._cursor.lastrowid or 0)
+
+    @property
+    def rowcount(self) -> int:
+        return int(self._cursor.rowcount)
+
+    def execute(self, sql: str, params: Any = None) -> "_SQLiteCursorAdapter":
+        adapted_sql = sql.replace("%s", "?")
+        if params is None:
+            self._cursor.execute(adapted_sql)
+        else:
+            self._cursor.execute(adapted_sql, params)
+        return self
+
+    def fetchone(self) -> Optional[Any]:
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        return dict(row) if self._dictionary else tuple(row)
+
+    def fetchall(self) -> List[Any]:
+        rows = self._cursor.fetchall()
+        if self._dictionary:
+            return [dict(r) for r in rows]
+        return [tuple(r) for r in rows]
+
+    def close(self) -> None:
+        self._cursor.close()
+
+
+class _SQLiteConnectionAdapter:
+    """Adapter providing MySQL-compatible cursor/commit/rollback methods on sqlite3."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def cursor(self, dictionary: bool = False) -> _SQLiteCursorAdapter:
+        return _SQLiteCursorAdapter(self._conn.cursor(), dictionary=dictionary)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def is_connected(self) -> bool:
+        return True
 
 
 def _validate_identifier(identifier: str, label: str) -> str:
@@ -81,8 +196,10 @@ def reset_pool() -> None:
     _POOL_SIGNATURE = None
 
 
-def _get_pool() -> pooling.MySQLConnectionPool:
+def _get_pool() -> Any:
     global _POOL, _POOL_SIGNATURE
+    if mysql is None or pooling is None:
+        raise DatabaseError("mysql-connector-python is not installed.")
     config = get_db_config(include_database=True)
     signature = (
         config["host"],
@@ -106,8 +223,44 @@ def _get_pool() -> pooling.MySQLConnectionPool:
 
 
 @contextmanager
-def get_db_connection() -> Iterator[mysql.connector.MySQLConnection]:
-    """Yield a pooled MySQL connection with safe commit/rollback and cleanup."""
+def get_db_connection() -> Iterator[Any]:
+    """Yield a managed database connection (SQLite demo or pooled MySQL)."""
+    if get_db_backend() == "sqlite":
+        raw_conn: Optional[sqlite3.Connection] = None
+        try:
+            raw_conn = sqlite3.connect(
+                get_sqlite_db_path(),
+                timeout=15.0,
+                check_same_thread=False,
+            )
+            raw_conn.row_factory = sqlite3.Row
+            raw_conn.execute("PRAGMA foreign_keys = ON")
+            adapter = _SQLiteConnectionAdapter(raw_conn)
+            yield adapter
+            raw_conn.commit()
+        except DatabaseError:
+            if raw_conn is not None:
+                raw_conn.rollback()
+            raise
+        except sqlite3.IntegrityError as exc:
+            if raw_conn is not None:
+                raw_conn.rollback()
+            if "UNIQUE" in str(exc).upper():
+                raise DuplicateRecordError(str(exc)) from exc
+            raise DatabaseError(f"SQLite constraint error: {exc}") from exc
+        except sqlite3.Error as exc:
+            if raw_conn is not None:
+                raw_conn.rollback()
+            raise DatabaseError(f"SQLite operation failed: {exc}") from exc
+        except Exception:
+            if raw_conn is not None:
+                raw_conn.rollback()
+            raise
+        finally:
+            if raw_conn is not None:
+                raw_conn.close()
+        return
+
     conn = None
     try:
         conn = _get_pool().get_connection()
@@ -132,7 +285,7 @@ def get_db_connection() -> Iterator[mysql.connector.MySQLConnection]:
 
 @contextmanager
 def get_db_cursor(dictionary: bool = True) -> Iterator[Any]:
-    """Yield a cursor wrapped in a managed MySQL transaction."""
+    """Yield a cursor wrapped in a managed transaction."""
     with get_db_connection() as conn:
         cursor = conn.cursor(dictionary=dictionary)
         try:
@@ -142,15 +295,110 @@ def get_db_cursor(dictionary: bool = True) -> Iterator[Any]:
 
 
 def test_connection() -> Dict[str, Any]:
-    """Verify live MySQL server and database connectivity."""
+    """Verify live database connectivity for the active backend."""
+    if get_db_backend() == "sqlite":
+        with get_db_cursor(dictionary=True) as cursor:
+            cursor.execute("SELECT sqlite_version() AS sqlite_version, 1 AS ok")
+            row = cursor.fetchone() or {}
+            db_path = get_sqlite_db_path()
+            return {
+                "db_backend": "sqlite",
+                "db_name": os.path.basename(db_path),
+                "db_path": db_path,
+                "sqlite_version": row.get("sqlite_version"),
+                "ok": row.get("ok"),
+            }
+
     with get_db_cursor(dictionary=True) as cursor:
         cursor.execute("SELECT DATABASE() AS db_name, VERSION() AS mysql_version, 1 AS ok")
         row = cursor.fetchone()
         return dict(row) if row else {}
 
 
+def _init_sqlite_db() -> None:
+    """Create the temporary SQLite demo tables if they do not exist."""
+    db_path = get_sqlite_db_path()
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = sqlite3.connect(db_path, timeout=15.0, check_same_thread=False)
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                phone TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS patients (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id TEXT NOT NULL,
+                patient_name TEXT NOT NULL,
+                age INTEGER NOT NULL,
+                gender TEXT NOT NULL,
+                created_by_user_id INTEGER NOT NULL,
+                latest_prediction TEXT NULL,
+                latest_probability REAL NULL,
+                latest_clinical_ahi REAL NULL,
+                latest_ahi_severity TEXT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (created_by_user_id, patient_id),
+                FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(created_by_user_id);
+            CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(patient_name);
+            CREATE INDEX IF NOT EXISTS idx_patients_prediction ON patients(latest_prediction);
+
+            CREATE TABLE IF NOT EXISTS predictions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_db_id INTEGER NOT NULL,
+                user_id INTEGER NULL,
+                prediction_label TEXT NOT NULL,
+                probability_percent REAL NOT NULL,
+                raw_probability REAL NOT NULL,
+                raw_logit REAL NOT NULL,
+                model_features_json TEXT NOT NULL,
+                clinical_metrics_json TEXT NULL,
+                ahi_tst REAL NULL,
+                ahi_severity TEXT NULL,
+                source_file TEXT NULL,
+                model_version TEXT NOT NULL DEFAULT 'MedFormer-BiLSTM-55f',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (patient_db_id) REFERENCES patients(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_predictions_patient_time ON predictions(patient_db_id, created_at);
+            CREATE INDEX IF NOT EXISTS idx_predictions_user ON predictions(user_id);
+            """
+        )
+        conn.commit()
+    except sqlite3.Error as exc:
+        if conn is not None:
+            conn.rollback()
+        raise DatabaseError(f"Failed to initialize SQLite demo database: {exc}") from exc
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def init_db() -> None:
-    """Create the fresh MySQL database and required tables if they do not exist."""
+    """Create the database and required tables if they do not exist."""
+    if get_db_backend() == "sqlite":
+        _init_sqlite_db()
+        return
+
+    if mysql is None:
+        raise DatabaseError("mysql-connector-python is not installed.")
+
     server_config = get_db_config(include_database=False)
     db_name = _validate_identifier(
         os.environ.get("MYSQL_DATABASE", "osa_detection").strip() or "osa_detection",
@@ -308,8 +556,10 @@ def create_user(
                 (full_name, role, email.lower().strip(), phone, password_hash),
             )
             return int(cursor.lastrowid)
+    except DuplicateRecordError as exc:
+        raise DuplicateRecordError("An account with this email already exists.") from exc
     except DatabaseError as exc:
-        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+        if "1062" in str(exc) or "Duplicate entry" in str(exc) or "UNIQUE" in str(exc).upper():
             raise DuplicateRecordError("An account with this email already exists.") from exc
         raise
 
@@ -429,8 +679,12 @@ def create_patient(
                 (patient_id, patient_name, age, gender, created_by_user_id),
             )
             return int(cursor.lastrowid)
+    except DuplicateRecordError as exc:
+        raise DuplicateRecordError(
+            f"A patient with ID '{patient_id}' already exists in your records."
+        ) from exc
     except DatabaseError as exc:
-        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+        if "1062" in str(exc) or "Duplicate entry" in str(exc) or "UNIQUE" in str(exc).upper():
             raise DuplicateRecordError(
                 f"A patient with ID '{patient_id}' already exists in your records."
             ) from exc
@@ -460,7 +714,7 @@ def upsert_patient(
             cursor.execute(
                 """
                 UPDATE patients
-                SET patient_name = %s, age = %s, gender = %s
+                SET patient_name = %s, age = %s, gender = %s, updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s AND created_by_user_id = %s
                 """,
                 (patient_name, age, gender, existing["id"], created_by_user_id),
@@ -537,7 +791,8 @@ def save_prediction(
                     latest_prediction = %s,
                     latest_probability = %s,
                     latest_clinical_ahi = %s,
-                    latest_ahi_severity = %s
+                    latest_ahi_severity = %s,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
                 """,
                 (
@@ -643,7 +898,7 @@ def update_patient(
             cursor.execute(
                 """
                 UPDATE patients
-                SET patient_id = %s, patient_name = %s, age = %s, gender = %s
+                SET patient_id = %s, patient_name = %s, age = %s, gender = %s, updated_at = CURRENT_TIMESTAMP
                 WHERE patient_id = %s AND created_by_user_id = %s
                 """,
                 (
@@ -656,8 +911,12 @@ def update_patient(
                 ),
             )
             return cursor.rowcount > 0
+    except DuplicateRecordError as exc:
+        raise DuplicateRecordError(
+            f"Another patient with ID '{new_patient_id}' already exists."
+        ) from exc
     except DatabaseError as exc:
-        if "1062" in str(exc) or "Duplicate entry" in str(exc):
+        if "1062" in str(exc) or "Duplicate entry" in str(exc) or "UNIQUE" in str(exc).upper():
             raise DuplicateRecordError(
                 f"Another patient with ID '{new_patient_id}' already exists."
             ) from exc

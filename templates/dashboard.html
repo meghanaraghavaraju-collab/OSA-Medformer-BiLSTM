@@ -536,6 +536,11 @@
 
         </div>
 
+        {% if storage_info and storage_info.is_temporary_demo %}
+        <div class="proto-note" style="margin-top:0; margin-bottom:22px;">
+            <strong>Demo Mode (Temporary SQLite Storage):</strong> Accounts, patient records, and predictions are stored in temporary server storage for this demonstration and may be lost when the Render service restarts.
+        </div>
+        {% endif %}
 
         <div class="cards">
 

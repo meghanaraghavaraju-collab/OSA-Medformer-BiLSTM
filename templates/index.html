@@ -441,6 +441,12 @@
                 Sign in to access your patient management dashboard.
             </p>
 
+            {% if storage_info and storage_info.is_temporary_demo %}
+            <div style="background:#fffdf5; border:1px solid #eee6c9; border-radius:8px; padding:10px 12px; margin-bottom:16px; font-size:12px; color:#756f58; line-height:1.5;">
+                <strong>Demo Mode (Temporary SQLite Storage):</strong> Accounts, patient records, and predictions are stored in temporary server storage and may be lost when the service restarts.
+            </div>
+            {% endif %}
+
             <div id="message" class="message"></div>
 
             <form id="loginForm">
